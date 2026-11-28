@@ -32,7 +32,9 @@ export interface ReleaseContextType {
         releases: Release[];
         loading: boolean;
         error: string | null;
-        fetchReleases: () => Promise<void>;
+        // `fresh` saltea el cache del CDN: lo usa el panel después de guardar,
+        // para no quedarse mirando la copia vieja. Ver app/api/releases.js.
+        fetchReleases: (opciones?: { fresh?: boolean }) => Promise<void>;
         createRelease: (release: Release) => Promise<void>;
         updateRelease: (id: number, updatedRelease: Partial<Release>) => Promise<void>;
         deleteRelease: (id: number) => Promise<void>;

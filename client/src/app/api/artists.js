@@ -1,4 +1,4 @@
-import api from './axios';
+import api, { catalogo } from './axios';
 
 const ARTIST_FIELDS = [
   'artist_name',
@@ -40,8 +40,12 @@ const toFormData = (artist) => {
   return formData;
 };
 
-// Igual que en releases: el API pagina de a 20 (máximo 100).
-export const getArtistsRequest = () => api.get('/artists', { params: { limit: 100 } });
+// Igual que en releases: el API pagina de a 20 (máximo 100), va por el CDN de
+// Vercel en producción, y `fresh` lo saltea para el refresco del panel.
+export const getArtistsRequest = ({ fresh = false } = {}) =>
+  catalogo.get('/artists', {
+    params: { limit: 100, ...(fresh ? { t: Date.now() } : {}) },
+  });
 
 export const getArtistRequest = (id) => api.get(`/artists/${id}`);
 

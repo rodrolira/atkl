@@ -1,4 +1,4 @@
-import api from './axios';
+import api, { catalogo } from './axios';
 
 const RELEASE_FIELDS = [
   'title',
@@ -54,7 +54,18 @@ const toFormData = (release) => {
 
 // El API pagina de a 20 por defecto (máximo 100). Sin este límite el catálogo
 // se cortaba en los primeros 20 lanzamientos sin que nada lo indicara.
-export const getReleasesRequest = () => api.get('/releases', { params: { limit: 100 } });
+//
+// Va por `catalogo` y no por `api`: en producción eso es el CDN de Vercel, que
+// responde al instante aunque Render esté dormido.
+//
+// `fresh` saltea el cache. Se usa después de crear o editar desde el panel: sin
+// esto el admin guardaba un cambio y seguía viendo la copia guardada hasta que
+// venciera. El parámetro no se manda nunca en la carga normal, que es la que
+// tiene que pegarle al CDN.
+export const getReleasesRequest = ({ fresh = false } = {}) =>
+  catalogo.get('/releases', {
+    params: { limit: 100, ...(fresh ? { t: Date.now() } : {}) },
+  });
 
 export const getReleaseRequest = (id) => api.get(`/releases/${id}`);
 

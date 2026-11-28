@@ -28,11 +28,11 @@ export const ReleaseProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchReleases = useCallback(async (): Promise<void> => {
+  const fetchReleases = useCallback(async (opciones?: { fresh?: boolean }): Promise<void> => {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await getReleasesRequest();
+      const { data } = await getReleasesRequest(opciones);
       // El API pagina: devuelve { releases, pagination }. Toleramos ambas formas.
       const list = Array.isArray(data) ? data : (data?.releases ?? []);
       setReleases(list.map(normalizeRelease));
@@ -51,7 +51,9 @@ export const ReleaseProvider: React.FC<{ children: ReactNode }> = ({ children })
   const createRelease = async (newRelease: Release): Promise<void> => {
     try {
       await createReleaseRequest(newRelease);
-      await fetchReleases();
+      // fresh: el que acaba de crear tiene que verlo ya, no cuando venza el
+      // cache del CDN.
+      await fetchReleases({ fresh: true });
     } catch (err) {
       console.error('Error creating release:', err);
       setError('No se pudo crear el lanzamiento');
@@ -62,7 +64,7 @@ export const ReleaseProvider: React.FC<{ children: ReactNode }> = ({ children })
   const updateRelease = async (id: number, release: Partial<Release>): Promise<void> => {
     try {
       await updateReleaseRequest(id, release);
-      await fetchReleases();
+      await fetchReleases({ fresh: true });
     } catch (err) {
       console.error('Error updating release:', err);
       setError('No se pudo actualizar el lanzamiento');

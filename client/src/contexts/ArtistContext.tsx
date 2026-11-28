@@ -35,11 +35,11 @@ export const ArtistProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchArtists = useCallback(async () => {
+  const fetchArtists = useCallback(async (opciones?: { fresh?: boolean }) => {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await getArtistsRequest();
+      const { data } = await getArtistsRequest(opciones);
       // El API pagina: devuelve { artists, pagination }. Toleramos ambas formas.
       const list = Array.isArray(data) ? data : (data?.artists ?? []);
       setArtists(list.map(normalizeArtist));

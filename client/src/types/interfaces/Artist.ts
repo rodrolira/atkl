@@ -29,7 +29,9 @@ export interface Artist {
 
   export interface ArtistContextType {
     artists: Artist[];
-    fetchArtists: () => Promise<void>;
+    // `fresh` saltea el cache del CDN: lo usa el panel después de guardar,
+    // para no quedarse mirando la copia vieja. Ver app/api/artists.js.
+    fetchArtists: (opciones?: { fresh?: boolean }) => Promise<void>;
     setArtists: React.Dispatch<React.SetStateAction<Artist[]>>;
     createArtist: (artist: NuevoArtist) => Promise<Artist>;
     updateArtist: (id: number, updatedArtist: Partial<Artist>) => Promise<void>; // Asegúrate de que esto sea una Promise

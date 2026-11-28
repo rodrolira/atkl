@@ -40,7 +40,9 @@ const CreateUserForm: React.FC<CreateUserFormProps> = ({ onCreated }) => {
 
     try {
       await createArtistRequest(formData);
-      await fetchArtists();
+      // fresh: el artista recién creado tiene que aparecer ya, no cuando venza
+      // el cache del CDN.
+      await fetchArtists({ fresh: true });
       setSuccess(t('admin.create_user_success'));
       setFormData(emptyValues);
       onCreated?.();
