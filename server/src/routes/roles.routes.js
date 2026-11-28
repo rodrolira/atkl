@@ -1,27 +1,21 @@
 // routes/roles.routes.js
 import express from 'express'
-import sequelize from '../../db/sequelize.js'
+import RoleController from '../controllers/role.controller.js'
+import { verifyTokenAdmin } from '../middlewares/verifyTokenAdmin.js'
+import { validarIdNumerico } from '../middlewares/validarIdNumerico.js'
 
 const router = express.Router()
 
-// Endpoint para obtener los roles únicos
-router.get('/roles', async (req, res) => {
-  try {
-    // Consulta para obtener los valores de la enumeración
-    const query = 'SELECT id, label FROM roles'
-    const [results] = await sequelize.query(query) // Use Sequelize.query instead of sequelize.query
+// El listado es público: lo pide el desplegable del formulario de artista.
+// El alta/edición/borrado del catálogo es solo de admin, igual que géneros.
+// Antes este archivo hacía un `SELECT id, label FROM roles` a mano; ahora pasa
+// por el servicio para que el orden y los campos sean los mismos en todo el ABM.
+router.get('/roles', RoleController.getAllRoles)
 
-    // Formatear los roles como una lista de objetos con id y label
-    const formattedRoles = results.map((role, index) => ({
-      id: role.id, // o usa un identificador único si tienes uno
-      label: role.label
-    }))
+router.post('/roles', verifyTokenAdmin, RoleController.createRole)
 
-    res.json(formattedRoles)
-  } catch (error) {
-    console.error('Error fetching roles:', error)
-    res.status(500).json({ message: 'Error fetching roles' })
-  }
-})
+router.put('/roles/:id', verifyTokenAdmin, validarIdNumerico(), RoleController.updateRole)
+
+router.delete('/roles/:id', verifyTokenAdmin, validarIdNumerico(), RoleController.deleteRole)
 
 export default router
