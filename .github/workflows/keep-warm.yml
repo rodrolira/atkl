@@ -1,0 +1,33 @@
+# Mantiene despierta la API de Render.
+#
+# El plan free duerme el servicio a los 15 min sin tráfico, y volver a
+# levantarlo cuesta ~28 s medidos. Con el tráfico bajo del sello, eso lo pagaba
+# casi cada visitante antes de ver un artista o un lanzamiento.
+name: keep-warm
+
+on:
+  schedule:
+    # Cada 10 min y no cada 14: los cron de Actions se atrasan varios minutos
+    # bajo carga, y un atraso de 5 min con margen de 1 deja dormir el servicio.
+    - cron: '*/10 * * * *'
+  # Para probarlo a mano desde la pestaña Actions sin esperar el cron.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      # /api/releases y no la raíz: `/` responde "Home Page" sin tocar Postgres,
+      # así despierta el proceso pero deja frías la conexión a Neon y el pool de
+      # Sequelize. Con limit=1 el ping calienta todo el camino y pesa nada (el
+      # apiLimiter de app.js permite 600 peticiones cada 15 min).
+      #
+      # --max-time 120: si el servicio justo estaba dormido, este ping es el que
+      # paga el arranque. Es exactamente para lo que está.
+      - name: Despertar la API
+        run: >
+          curl -sS -o /dev/null --max-time 120 --retry 2 --retry-all-errors
+          -w 'HTTP %{http_code} en %{time_total}s\n'
+          'https://atkl-api.onrender.com/api/releases?limit=1'
