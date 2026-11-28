@@ -3,24 +3,9 @@
   "installCommand": "pnpm install --dir client --prod=false",
   "buildCommand": "pnpm --dir client run build",
   "outputDirectory": "client/dist",
-  "functions": {
-    "api/cache/[recurso].js": {
-      "maxDuration": 60
-    }
-  },
-  "crons": [
-    {
-      "path": "/api/cache/releases?limit=100",
-      "schedule": "0 12 * * *"
-    },
-    {
-      "path": "/api/cache/artists?limit=100",
-      "schedule": "5 12 * * *"
-    }
-  ],
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ],

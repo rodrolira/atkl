@@ -1,5 +1,12 @@
 // Cache del catálogo público en el CDN de Vercel.
 //
+// Vive en client/ y no en la raíz porque el proyecto de Vercel tiene el Root
+// Directory en `client`: la raíz del repo queda fuera del deploy, y una
+// función puesta allá no se construye (se comprobó en los logs de build, donde
+// el install command es el de este archivo y no el de la raíz).
+//
+// .mjs y no .js porque client/package.json no declara "type": "module".
+//
 // La API vive en el plan free de Render, que duerme el servicio a los 15 min
 // sin tráfico: medido contra producción, la primera petición después de eso
 // tarda 27,8 s y la siguiente 0,29 s. Con el tráfico bajo del sello, esa
