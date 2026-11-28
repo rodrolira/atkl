@@ -93,6 +93,40 @@ const currentYear = new Date().getFullYear();
 const linkClass =
   'inline-flex min-h-11 items-center transition-colors hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
+// Credito del estudio. Inline y no <img src="...svg">: los SVG de marca traen
+// el wordmark como texto vivo en Poppins (un <img> no resuelve fuentes del
+// documento) y un rect de fondo Azul Noche que se veria como caja sobre el
+// footer. El isotipo si es geometria pura, asi que va tal cual.
+const AterrizaCredit = () => (
+  <a
+    href="https://aterrizastudio.com"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex min-h-11 items-center gap-2 transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+  >
+    <svg viewBox="0 0 100 100" className="h-6 w-6 shrink-0" role="img" aria-label="Aterriza">
+      <defs>
+        <linearGradient id="atkl-aterriza-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#3B7BFF" />
+          <stop offset="1" stopColor="#1B44E0" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M28 80 L 50 22 L 72 80"
+        fill="none"
+        stroke="url(#atkl-aterriza-grad)"
+        strokeWidth="12"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <line x1="38" y1="54" x2="62" y2="54" stroke="#FF6A3D" strokeWidth="11" strokeLinecap="round" />
+    </svg>
+    <span className="text-base font-bold leading-none tracking-[-0.04em] text-white">
+      aterriza<span style={{ color: '#FF6A3D' }}>.</span>
+    </span>
+  </a>
+);
+
 const Footer: React.FC<FooterProps> = React.memo(({ isAdminLogin }) => {
   const { t, i18n } = useTranslation();
   const { language } = i18n;
@@ -143,6 +177,12 @@ const Footer: React.FC<FooterProps> = React.memo(({ isAdminLogin }) => {
             &copy; {currentYear} ATKL Records. {t('rights_reserved')}
           </Typography>
           <SocialMediaIcons />
+        </div>
+        <div className="flex w-full items-center justify-center gap-2 border-t border-metallic-gray/30 px-4 py-4">
+          <Typography variant="body2" color="text.secondary" className="font-normal">
+            {t('site_by')}
+          </Typography>
+          <AterrizaCredit />
         </div>
       </div>
     </footer>
