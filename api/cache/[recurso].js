@@ -15,7 +15,10 @@
 // de una función. Siguen yendo directo a Render.
 
 const API = 'https://atkl-api.onrender.com/api'
-const RECURSOS = new Set(['releases', 'artists'])
+// genres entra aunque solo lo usen los formularios del panel: GenreProvider se
+// monta global, así que cada visita publica lo pedía igual y despertaba a
+// Render para nada. El endpoint ignora `limit`, no pagina.
+const RECURSOS = new Set(['releases', 'artists', 'genres'])
 
 // Fresco 5 min; después el CDN sirve la copia vieja al instante y revalida por
 // detrás durante una semana. Ese stale-while-revalidate largo es lo que hace
