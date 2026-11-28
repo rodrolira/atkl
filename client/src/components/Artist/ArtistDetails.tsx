@@ -3,6 +3,7 @@ import ArtistImage from './ArtistImage';
 import ArtistLinks from './ArtistLinks';
 import { Artist } from '@/types/interfaces/Artist';
 import { Role } from '@/types/interfaces/Role';
+import { imagenRecortada } from '@/utils/utils';
 
 
 interface ArtistDetailsProps {
@@ -18,8 +19,11 @@ const ArtistDetails: React.FC<{ artist: Artist; adminAuthenticated: boolean; ope
 
   return (
     <div className="sm:w-1/3 sm:px-4 sm:pt-4 sm:border-r border-metallic-gray text-center text-white">
+      {/* Acá la foto es protagonista, así que va más grande que en la tarjeta,
+          pero igual pasa por Cloudinary: sin esto se bajaba el original tal
+          como salió de la cámara en vez de un WebP del ancho de la columna. */}
       <ArtistImage
-        imageUrl={artist.imageUrl}
+        imageUrl={imagenRecortada(artist.imageUrl, 1000) ?? undefined}
         alt={artist.artist_name}
         adminAuthenticated={adminAuthenticated}
         openEditModal={openEditModal}

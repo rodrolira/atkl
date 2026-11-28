@@ -16,6 +16,7 @@ import { Artist } from '@/types/interfaces/Artist';
 import BandcampPlayer from './BandcampPlayer';
 import { Genre } from '@/types/interfaces/Genre';
 import { creditosSinFicha } from '@/utils/creditos';
+import { portadaRelease } from '@/utils/utils';
 import { formatearFechaLanzamiento, fechaISOCorta } from '@/utils/fechas';
 
 interface ReleaseCardProps {
@@ -30,10 +31,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = ({ release }) => {
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
 
   // La BD guarda la URL completa de la portada, venga de Cloudinary (subida
-  // desde el panel admin) o del CDN de Bandcamp (importada del sello).
-  const imageUrl = useMemo(() => {
-    return currentRelease?.imageUrl || '/images/placeholder.svg';
-  }, [currentRelease?.imageUrl]);
+  // desde el panel admin) o del CDN de Bandcamp (importada del sello). En los
+  // dos casos es el original full-res, y la tarjeta la muestra a ~350 px: sin
+  // portadaRelease, la grilla de 15 lanzamientos bajaba 8 MB de imágenes.
+  const imageUrl = useMemo(
+    () => portadaRelease(currentRelease?.imageUrl) ?? '/images/placeholder.svg',
+    [currentRelease?.imageUrl]
+  );
 
   // El audio lo sirve Bandcamp. Antes acá había un handleAudioToggle que leía
   // release.audioUrl / release.tracks: ninguno de los dos existe en la API
@@ -156,6 +160,11 @@ const ReleaseCard: React.FC<ReleaseCardProps> = ({ release }) => {
               src={imageUrl}
               alt={currentRelease.title}
               className="w-full aspect-square object-cover"
+              // Dimensiones explícitas además del aspect-square: la clase
+              // reserva el espacio recién cuando cargó el CSS, el atributo lo
+              // reserva antes y evita el salto de layout.
+              width={700}
+              height={700}
               loading="lazy"
               decoding="async"
             />

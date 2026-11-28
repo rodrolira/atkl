@@ -48,6 +48,31 @@ export const imagenRecortada = (url?: string | null, lado = 800): string | null 
     );
 };
 
+// Las portadas importadas del sello vienen del CDN de Bandcamp, que sirve
+// variantes por sufijo: `_10` es 1200x1200 (554 KB) y `_16` es 700x700 (86 KB).
+// La tarjeta mide ~350 px, así que bajar el original eran 8 MB por la grilla de
+// 15 releases para mostrarlos a un cuarto de su tamaño.
+const BANDCAMP_IMG = /^(https:\/\/f\d+\.bcbits\.com\/img\/[a-z]*\d+)_\d+\.jpg$/i;
+
+/**
+ * Una sola entrada para las portadas de lanzamientos: vengan de Cloudinary
+ * (subidas desde el panel admin) o de Bandcamp (importadas del sello), salen al
+ * tamaño de la tarjeta y no al original.
+ *
+ * Idempotente de los dos lados: `imagenRecortada` no encadena recortes, y
+ * reescribir un sufijo de Bandcamp que ya es `_16` lo deja igual.
+ */
+export const portadaRelease = (url?: string | null, lado = 700): string | null => {
+    if (!url) return null;
+
+    const bandcamp = url.match(BANDCAMP_IMG);
+    // Bandcamp no acepta un ancho arbitrario, solo sus variantes: `_2` es
+    // 350x350 (31 KB) y es la que sirve para una tarjeta chica.
+    if (bandcamp) return `${bandcamp[1]}_${lado <= 400 ? 2 : 16}.jpg`;
+
+    return imagenRecortada(url, lado);
+};
+
 /**
  * El reproductor embebido de Bandcamp usa `album=<id>` o `track=<id>` según el
  * tipo de release. Usar el prefijo equivocado NO da error: devuelve 200 con un
