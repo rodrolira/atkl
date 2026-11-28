@@ -1,6 +1,6 @@
 // ArtistsSection.tsx
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useArtists } from '@/contexts/ArtistContext';
 import ArtistList from '@/components/Artist/ArtistList';
 import Title from '@/components/atoms/Title/Title';
@@ -9,16 +9,14 @@ import { Link } from 'react-router-dom';
 import Background from '../Layout/Background';
 
 const ArtistsSection: React.FC = React.memo(() => {
-  const { artists, fetchArtists, loading, error } = useArtists();
+  // Sin fetchArtists acá a propósito: ArtistProvider (montado en main.tsx) ya
+  // los pide al arrancar la app. La guarda que había (`length === 0 && !loading`)
+  // no servía: los efectos del hijo corren antes que los del provider, así que
+  // `loading` todavía era false y salía una segunda petición igual.
+  const { artists, loading, error } = useArtists();
   const { t } = useTranslation();
 
   const memoizedArtists = useMemo(() => artists || [], [artists]);
-
-  useEffect(() => {
-    if (memoizedArtists.length === 0 && !loading && !error) {
-      fetchArtists();
-    }
-  }, [fetchArtists, memoizedArtists.length, loading, error]);
 
   return (
     <section className="grid grid-cols-1 gap-4 p-4 sm:p-16 relative z-50" id="artists">
