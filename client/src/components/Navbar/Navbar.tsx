@@ -29,9 +29,12 @@ const Navbar: React.FC = React.memo(() => {
       style={{ zIndex: 1000 }}
     >
       <div className="h-full flex items-center justify-between">
-        {/* Logo occupies full width in mobile view */}
+        {/* Alto fijo hasta md: el contenedor ocupa un tercio del ancho y el
+            logo tomaba la altura de su proporción, así que el navbar crecía
+            con la pantalla (79px a 340, 176px a 767) y tapaba el título de
+            las páginas. Desde md lo limita el menú de escritorio. */}
         <div
-          className={`${styles.navbarLogoWrapper} flex h-full items-center justify-start w-1/3 sm:justify-center p-2`}
+          className={`${styles.navbarLogoWrapper} flex h-20 md:h-full items-center justify-start w-1/3 sm:justify-center p-2`}
         >
           <Logo alt="Company Logo" />
         </div>
@@ -46,8 +49,9 @@ const Navbar: React.FC = React.memo(() => {
             </div>
           )}
 
-          {/* Navbar menu for mobile view */}
-          <div className="w-full flex items-center justify-end h-1/2 sm:hidden">
+          {/* Hasta md y no hasta sm: el menú de escritorio recién aparece en
+              md, así que entre 640 y 767px no quedaba ningún menú. */}
+          <div className="w-full flex items-center justify-end h-1/2 md:hidden">
             {memoizedNavbarMenuMobile}
           </div>
         </div>

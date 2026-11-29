@@ -10,7 +10,9 @@ function AboutPage() {
   return (
     <>
       <Navbar />
-      <main className="min-h-screen bg-black text-white">
+      {/* pt-16 solo en móvil, igual que /artists y /team: sin esto el
+          navbar fijo (~80px) tapaba el título. */}
+      <main className="min-h-screen bg-black text-white pt-16 sm:pt-0">
         <section id="about" className="container mx-auto p-4 sm:p-16">
           <Title>{t('aboutSection.title')}</Title>
           <p className="text-sm sm:text-xl">
