@@ -5,6 +5,7 @@ import User from './user.model.js'
 import Genre from './genre.model.js'
 import Role from './role.model.js'
 import ArtistRoles from './artist_role.model.js'
+import TeamMember from './teammember.model.js'
 
 // Define associations
 
@@ -24,5 +25,6 @@ Artist.belongsToMany(Release, { through: 'ReleaseArtists', foreignKey: 'artist_i
 Artist.belongsToMany(Role, { through: ArtistRoles, as: 'Roles', foreignKey: 'artist_id' })
 Role.belongsToMany(Artist, { through: ArtistRoles, as: 'Artists', foreignKey: 'role_id' })
 
-
-
+// Un miembro del equipo puede ser además artista del sello (opcional).
+// SET NULL: borrar la ficha del artista no borra al miembro, solo el vínculo.
+TeamMember.belongsTo(Artist, { foreignKey: 'artist_id', as: 'artist', onDelete: 'SET NULL' })

@@ -4,8 +4,25 @@ import cloudinary from '../../config/cloudinary.js'
 
 const FORMATOS = ['jpg', 'jpeg', 'png', 'gif', 'webp']
 
-const crearUpload = (carpeta) =>
+/**
+ * `maxBytes` es opcional para no cambiar artistas y lanzamientos, que hoy no
+ * tienen tope. Con él, además se rechaza por mimetype antes de mandar nada a
+ * Cloudinary: un archivo que no es imagen responde 400 y no 502.
+ */
+const crearUpload = (carpeta, { maxBytes } = {}) =>
   multer({
+    ...(maxBytes && {
+      limits: { fileSize: maxBytes },
+      fileFilter: (req, file, cb) => {
+        const extension = file.originalname.split('.').pop()?.toLowerCase()
+        if (file.mimetype.startsWith('image/') && FORMATOS.includes(extension)) {
+          return cb(null, true)
+        }
+        const error = new Error(`formato no permitido (${FORMATOS.join(', ')})`)
+        error.status = 400
+        cb(error)
+      },
+    }),
     storage: new CloudinaryStorage({
       cloudinary,
       params: {
@@ -36,8 +53,8 @@ const crearUpload = (carpeta) =>
  * 502 y no 500 porque el que falló es un servicio de afuera, no esta API; es
  * el mismo código que ya se usa cuando el storage no devuelve URL.
  */
-export const subirImagen = (carpeta, campo) => {
-  const upload = crearUpload(carpeta)
+export const subirImagen = (carpeta, campo, opciones) => {
+  const upload = crearUpload(carpeta, opciones)
 
   return (req, res, next) =>
     upload.single(campo)(req, res, (error) => {
@@ -45,6 +62,8 @@ export const subirImagen = (carpeta, campo) => {
         return next()
       }
 
+      // El tamaño lo corta multer, no Cloudinary: es culpa del archivo (413).
+      if (error.code === 'LIMIT_FILE_SIZE') error.status = 413
       error.status = error.status ?? 502
       error.message = `No se pudo subir la imagen: ${error.message}`
       next(error)

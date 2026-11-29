@@ -14,6 +14,7 @@ import contactFormRoutes from './src/routes/contact-form.routes.js'
 import demoFormRoutes from './src/routes/demo-form.routes.js'
 import rolesRouter from './src/routes/roles.routes.js'
 import discographyRoutes from './src/routes/discography.routes.js'
+import teamRoutes from './src/routes/team.routes.js'
 
 loadEnv()
 
@@ -139,6 +140,7 @@ app.use('/api', demoFormRoutes)
 app.use('/api', genreRoutes)
 app.use('/api', rolesRouter)
 app.use('/api', discographyRoutes)
+app.use('/api', teamRoutes)
 
 app.get('/', (req, res) => {
   res.send('Home Page')
