@@ -81,7 +81,8 @@
     "view_artists": "Ver Artistas",
     "view_releases": "Ver Lanzamientos",
     "view_labels": "Ver Sello",
-    "view_admins": "Ver Administradores"
+    "view_admins": "Ver Administradores",
+    "team": "Equipo"
   },
   "languageMenu": {
     "english": "EN",
@@ -97,7 +98,8 @@
     "youtube_link": "Youtube",
     "spotify_link": "Spotify",
     "beatport_link": "Beatport",
-    "apple_music_link": "Apple Music"
+    "apple_music_link": "Apple Music",
+    "linkedin_link": "LinkedIn"
   },
   "navbar": {
     "home": "Inicio",
@@ -120,7 +122,8 @@
     "myProfileSection": "Mi perfil",
     "mySettingsSection": "Mis configuraciones",
     "admin_dashboard": "Panel de Administrador",
-    "menu": "Menú"
+    "menu": "Menú",
+    "team": "Equipo"
   },
   "editRelease": {
     "artists": "Artistas",
@@ -243,7 +246,7 @@
     "rememberMe": "Recordarme"
   },
   "addTeamMember": {
-    "title": "Agregar Equipo"
+    "title": "Agregar miembro"
   },
   "addArtist": {
     "title": "Agregar Artista",
@@ -297,5 +300,37 @@
   "close_menu": "Cerrar menú",
   "bandcamp_player": "Reproductor de Bandcamp",
   "guardando": "Guardando…",
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "team": {
+    "title": "Nuestro equipo",
+    "empty": "Todavía no hay miembros del equipo.",
+    "error": "No se pudo cargar el equipo.",
+    "viewAll": "Ver todo el equipo",
+    "notFound": "No encontramos a ese miembro del equipo.",
+    "back": "Volver al equipo",
+    "inactive": "oculto",
+    "activate": "Mostrar en el sitio",
+    "deactivate": "Ocultar del sitio",
+    "confirmDelete": "¿Eliminar a {{name}} del equipo? Esto no se puede deshacer.",
+    "cacheNotice": "Los cambios pueden tardar hasta 5 minutos en verse en el sitio público.",
+    "label": {
+      "position": "Cargo",
+      "email": "Correo público (opcional)",
+      "order": "Orden",
+      "active": "Visible en el sitio",
+      "currentImage": "Imagen actual",
+      "artist": "Ficha de artista",
+      "noArtist": "No es artista del sello"
+    },
+    "validation": {
+      "nameRequired": "El nombre es obligatorio",
+      "https": "Tiene que ser un link https://",
+      "order": "El orden tiene que ser un entero desde 0"
+    },
+    "errors": {
+      "save": "No se pudo guardar el miembro. Inténtalo de nuevo.",
+      "delete": "No se pudo eliminar el miembro. Inténtalo de nuevo."
+    },
+    "artistProfile": "Ver perfil de artista"
+  }
 }

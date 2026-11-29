@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import Title from '@/components/atoms/Title/Title';
 import Navbar from '@/components/Navbar/Navbar';
+import TeamSection from '@/components/sections/TeamSection';
 
 function AboutPage() {
   const { t } = useTranslation();
@@ -31,11 +32,9 @@ function AboutPage() {
             <p className="text-sm sm:text-lg">
               {t('aboutSection.visionText')}
             </p>
-
-            {/* El equipo se mostrará cuando se conecte /api/team.
-                Antes había datos de ejemplo (John Doe / example.com) visibles en producción. */}
           </div>
         </section>
+        <TeamSection verTodo />
       </main>
     </>
   );

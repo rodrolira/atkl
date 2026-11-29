@@ -5,6 +5,8 @@ import AboutPage from '@/pages/About/AboutPage';
 import ArtistsPage from '@/pages/Artist/ArtistsPage';
 import ArtistPage from '@/pages/Artist/ArtistPage';
 import ReleasesPage from '@/pages/Release/ReleasesPage';
+import TeamPage from '@/pages/Team/TeamPage';
+import TeamMemberPage from '@/pages/Team/TeamMemberPage';
 import NotFound from '@/pages/NotFound';
 import Loading from '@/components/atoms/Loading/Loading';
 
@@ -33,6 +35,8 @@ const Routing: React.FC = React.memo(() => {
       <Route path="/artists" element={<ArtistsPage />} />
       <Route path="/artists/:id" element={<ArtistPage />} />
       <Route path="/releases" element={<ReleasesPage />} />
+      <Route path="/team" element={<TeamPage />} />
+      <Route path="/team/:id" element={<TeamMemberPage />} />
       <Route path="/about" element={<AboutPage />} />
       {/* <Route path='/login' element={<LoginArtistPage />} /> */}
       <Route

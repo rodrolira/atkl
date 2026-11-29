@@ -32,6 +32,13 @@ const links = [
     authRequired: false,
   },
   {
+    // Página propia y no sección: el equipo no es parte del recorrido de la
+    // home. El activo lo resuelve el pathname (useActiveNavItem).
+    to: '/team',
+    id: 'team',
+    authRequired: false,
+  },
+  {
     to: '/#demo',
     id: 'demo',
     authRequired: false,

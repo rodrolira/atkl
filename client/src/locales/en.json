@@ -79,7 +79,8 @@
     "rename_role": "Rename role",
     "delete_role": "Delete Role",
     "no_roles": "No roles yet. Add the first one.",
-    "confirm_delete_role": "Delete the role \"{{label}}\"? It will be removed from every artist that has it assigned."
+    "confirm_delete_role": "Delete the role \"{{label}}\"? It will be removed from every artist that has it assigned.",
+    "team": "Team"
   },
   "languageMenu": {
     "english": "EN",
@@ -95,7 +96,8 @@
     "youtube_link": "Youtube",
     "spotify_link": "Spotify",
     "beatport_link": "Beatport",
-    "apple_music_link": "Apple Music"
+    "apple_music_link": "Apple Music",
+    "linkedin_link": "LinkedIn"
   },
   "navbar": {
     "home": "Home",
@@ -118,7 +120,8 @@
     "myProfileSection": "My profile",
     "mySettingsSection": "My settings",
     "admin_dashboard": "Admin dashboard",
-    "menu": "Menu"
+    "menu": "Menu",
+    "team": "Team"
   },
   "editRelease": {
     "artists": "Artists",
@@ -241,7 +244,7 @@
     "rememberMe": "Remember Me"
   },
   "addTeamMember": {
-    "title": "Add Team"
+    "title": "Add member"
   },
   "addArtist": {
     "title": "Add Artist",
@@ -299,5 +302,37 @@
   "close_menu": "Close menu",
   "bandcamp_player": "Bandcamp player",
   "guardando": "Saving…",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "team": {
+    "title": "Our team",
+    "empty": "There are no team members yet.",
+    "error": "The team could not be loaded.",
+    "viewAll": "See the whole team",
+    "notFound": "We could not find that team member.",
+    "back": "Back to the team",
+    "inactive": "hidden",
+    "activate": "Show on the site",
+    "deactivate": "Hide from the site",
+    "confirmDelete": "Remove {{name}} from the team? This cannot be undone.",
+    "cacheNotice": "Changes can take up to 5 minutes to show on the public site.",
+    "label": {
+      "position": "Position",
+      "email": "Public email (optional)",
+      "order": "Order",
+      "active": "Visible on the site",
+      "currentImage": "Current image",
+      "artist": "Artist profile",
+      "noArtist": "Not a label artist"
+    },
+    "validation": {
+      "nameRequired": "Name is required",
+      "https": "It must be an https:// link",
+      "order": "Order must be a whole number from 0"
+    },
+    "errors": {
+      "save": "The member could not be saved. Please try again.",
+      "delete": "The member could not be deleted. Please try again."
+    },
+    "artistProfile": "View artist profile"
+  }
 }

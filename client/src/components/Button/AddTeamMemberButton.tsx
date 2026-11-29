@@ -1,39 +1,25 @@
 import React, { useState, useCallback } from 'react';
-import AddTeamMemberForm from '@/components/Team/AddTeamMemberForm';
-import Button from './Button';
 import { useTranslation } from 'react-i18next';
+import AddTeamMemberForm from '@/components/Team/AddTeamMemberForm';
 
+/** Mismo estilo que el botón "Agregar artista" del panel. */
 const AddTeamMemberButton: React.FC = () => {
-  const [open, setOpen] = useState<boolean>(false);
+  const [open, setOpen] = useState(false);
   const { t } = useTranslation();
 
-  const functionOpenPopup = useCallback(() => {
-    setOpen(true);
-  }, []);
-
-  const closePopup = useCallback(() => {
-    setOpen(false);
-  }, []);
-
-  const onTeamMemberAdded = useCallback((newTeamMember: any) => {
-    console.log('Nuevo miembro del equipo agregado:', newTeamMember);
-  }, []);
+  const abrir = useCallback(() => setOpen(true), []);
+  const cerrar = useCallback(() => setOpen(false), []);
 
   return (
     <>
-      <Button
-        onClick={functionOpenPopup}
-        fontWeight="font-bold"
-        variant="secondary"
+      <button
+        type="button"
+        onClick={abrir}
+        className="btn btn-save h-10 px-4 font-bold bg-metallic-gray text-black hover:bg-white"
       >
         {t('addTeamMember.title')}
-      </Button>
-
-      <AddTeamMemberForm
-        open={open}
-        closePopup={closePopup}
-        onTeamMemberAdded={onTeamMemberAdded}
-      />
+      </button>
+      <AddTeamMemberForm open={open} closePopup={cerrar} />
     </>
   );
 };

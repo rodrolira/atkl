@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaUser, FaUserMinus, FaUserPlus, FaCompactDisc, FaPlus, FaTags } from 'react-icons/fa';
+import { FaUser, FaUserMinus, FaUserPlus, FaCompactDisc, FaPlus, FaTags, FaUsers } from 'react-icons/fa';
 import { FiX } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 
@@ -89,6 +89,12 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onItemClick, current
           text={t('admin.roles')}
           onClick={() => onItemClick('roles')}
           active={currentView === 'roles'}
+        />
+        <SidebarItem
+          icon={<FaUsers />}
+          text={t('admin.team')}
+          onClick={() => onItemClick('team')}
+          active={currentView === 'team'}
         />
         <SidebarItem
           icon={<FaCompactDisc />}

@@ -12,6 +12,7 @@ import { AdminAuthProvider } from '@/contexts/AdminAuthContext';
 import { ArtistProvider } from '@/contexts/ArtistContext';
 import { GenreProvider } from '@/contexts/GenreContext';
 import { ReleaseProvider } from '@/contexts/ReleaseContext';
+import { TeamProvider } from '@/contexts/TeamContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import ErrorBoundary from './components/Error/ErrorBoundary';
 
@@ -25,11 +26,13 @@ if (rootElement) {
             <AdminAuthProvider>
               <ArtistProvider>
                 <ReleaseProvider>
+                  <TeamProvider>
                   <GenreProvider>
                     <ErrorBoundary>
                       <App />
                     </ErrorBoundary>
                   </GenreProvider>
+                  </TeamProvider>
                 </ReleaseProvider>
               </ArtistProvider>
             </AdminAuthProvider>

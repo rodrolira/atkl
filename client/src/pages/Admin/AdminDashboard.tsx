@@ -7,6 +7,7 @@ import ContentSection from '@/components/Admin/ContentSection';
 import ArtistsTable from '@/components/Admin/ArtistsTable';
 import ReleasesTable from '@/components/Admin/ReleasesTable';
 import RolesTable from '@/components/Admin/RolesTable';
+import TeamTable from '@/components/Admin/TeamTable';
 import CreateUserForm from '@/components/Admin/CreateUserForm';
 import EditArtistModal from '@/components/Artist/EditArtistModal';
 import AddArtistForm from '@/components/Artist/AddArtistForm';
@@ -183,6 +184,12 @@ const AdminDashboard: React.FC = () => {
         return (
           <ContentSection title={t('admin.roles')}>
             <RolesTable />
+          </ContentSection>
+        );
+      case 'team':
+        return (
+          <ContentSection title={t('admin.team')}>
+            <TeamTable />
           </ContentSection>
         );
       case 'create-release':

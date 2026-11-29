@@ -1,129 +1,61 @@
-// client/src/components/Team/TeamMemberCard.tsx
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEdit, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { useTranslation } from 'react-i18next'; // Translation hook
+import { useTranslation } from 'react-i18next';
 import BaseCard from '../Layout/BaseCard';
-import TeamMemberLinks from './TeamMemberLinks'; // Assuming this is another component
-import EditTeamMemberModal from './EditTeamMemberModal'; // Assuming this is the edit modal component
-import Modal from '../Modal/Modal';
+import TeamMemberLinks from './TeamMemberLinks';
 import { TeamMember } from '@/types/interfaces/TeamMember';
+import { imagenRecortada } from '@/utils/utils';
 
 interface TeamMemberCardProps {
-  teamMember: {
-    id: number;
-    username: string;
-    member_name: string;
-    image: string;
-    Roles: { label: string }[];
-    password: string;
-    email: string;
-    bio: string;
-    position: string;
-    twitter_link?: string;
-    instagram_link?: string;
-    facebook_link?: string;
-    soundcloud_link?: string;
-    spotify_link?: string;
-    youtube_link?: string;
-    linkedin_link?: string;
-  };
+  member: TeamMember;
 }
 
-const TeamMemberCard: React.FC<TeamMemberCardProps> = ({ teamMember }) => {
-  const [currentTeamMember, setCurrentTeamMember] = useState(teamMember);
-  const [showEditModal, setShowEditModal] = useState<boolean>(false);
-  const { t } = useTranslation(); // Hook for translations
-
-  const handleDelete = () => {
-    if (
-      window.confirm(
-        t('delete_confirmation', { memberName: teamMember.member_name })
-      )
-    ) {
-      // Eliminar miembro del equipo directamente desde los datos locales
-      alert(`${teamMember.member_name} has been deleted!`);
-      // Aquí puedes manejar la eliminación de los datos localmente si es necesario
-    }
-  };
-
-  const openEditModal = () => {
-    setShowEditModal(true);
-  };
-
-  const closeEditModal = () => {
-    setShowEditModal(false);
-    // Aquí también podrías actualizar los datos locales del miembro editado si es necesario
-  };
-
-  const rolesText =
-    currentTeamMember.Roles && currentTeamMember.Roles.length > 0
-      ? currentTeamMember.Roles.map((role) => role.label).join(' / ')
-      : t('no_roles_assigned');
+/**
+ * Mismo esqueleto que ArtistCard: foto recortada por Cloudinary, nombre, cargo
+ * y links al pie. Sin botones de editar/borrar: el equipo se administra solo
+ * desde el panel.
+ */
+const TeamMemberCard: React.FC<TeamMemberCardProps> = ({ member }) => {
+  const { t } = useTranslation();
+  const imagen = imagenRecortada(member.image_url) ?? '/images/placeholder.svg';
 
   return (
-    <>
-      <BaseCard>
-        <div className="w-full rounded-t-lg relative">
-          <Link to={`/team/${currentTeamMember.id}`} className="block relative z-0">
-            <img
-              className="rounded-t-lg w-full h-auto object-cover"
-              // La BD guarda la URL completa de Cloudinary. Antes esto le
-              // pegaba http://localhost:3000/ delante, lo que rompía la imagen
-              // en cualquier entorno que no fuera el localhost del dev.
-              src={currentTeamMember.image || '/images/placeholder.svg'}
-              alt={currentTeamMember.member_name}
-              loading="lazy"
-            />
-          </Link>
+    <BaseCard className="flex h-full flex-col">
+      <Link to={`/team/${member.id}`} className="block w-full rounded-t-lg">
+        <img
+          className="rounded-t-lg w-full aspect-[4/5] object-cover md:aspect-auto md:h-96"
+          src={imagen}
+          alt={member.name}
+          loading="lazy"
+        />
+      </Link>
 
-          {/* Botones de edición y eliminación solo si se desea mostrar */}
-          <div className="absolute right-2 top-2 flex">
-            <button
-              className="!px-2"
-              aria-label={t('edit_member')}
-              onClick={openEditModal}
-            >
-              <FontAwesomeIcon
-                icon={faEdit}
-                className="text-yellow-400 hover:text-yellow-500 text-xl"
-              />
-            </button>
+      <Link to={`/team/${member.id}`} className="mx-auto inline-flex min-h-11 items-center">
+        <p className="text-lg md:text-2xl font-bold tracking-tight text-white text-center mb-2 break-words">
+          {member.name}
+        </p>
+      </Link>
 
-            <button
-              className="!px-2"
-              onClick={handleDelete}
-              aria-label={t('delete_member')}
-            >
-              <FontAwesomeIcon
-                icon={faTrash}
-                className="text-red-400 hover:text-red-500 text-xl"
-              />
-            </button>
-          </div>
-        </div>
-
-        <Link to={`/team/${currentTeamMember.id}`} className="block relative">
-          <h5 className="text-2xl font-bold tracking-tight text-white text-center mb-2">
-            {currentTeamMember.member_name}
-          </h5>
-        </Link>
-
-        <div className="mb-2 text-xl font-bold tracking-tight text-white text-center">
-          {rolesText}
-        </div>
-
-        <TeamMemberLinks teamMember={currentTeamMember as TeamMember} />
-      </BaseCard>
-
-      {showEditModal && (
-        <Modal onClose={closeEditModal}>
-          <EditTeamMemberModal id={currentTeamMember.id.toString()} onClose={closeEditModal} />
-        </Modal>
+      {member.position && (
+        <p className="mb-2 px-2 text-sm md:text-xl font-bold tracking-tight text-metallic-gray text-center">
+          {member.position}
+        </p>
       )}
-    </>
+
+      {member.artist && (
+        <Link
+          to={`/artists/${member.artist.id}`}
+          className="mx-auto inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.2em] text-metallic-gray underline-offset-4 hover:text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {t('team.artistProfile')}
+        </Link>
+      )}
+
+      <div className="mt-auto">
+        <TeamMemberLinks member={member} />
+      </div>
+    </BaseCard>
   );
 };
 
-export default TeamMemberCard;
+export default React.memo(TeamMemberCard);

@@ -25,7 +25,9 @@ const API = 'https://atkl-api.onrender.com/api'
 // genres entra aunque solo lo usen los formularios del panel: GenreProvider se
 // monta global, así que cada visita publica lo pedía igual y despertaba a
 // Render para nada. El endpoint ignora `limit`, no pagina.
-const RECURSOS = new Set(['releases', 'artists', 'genres'])
+// team: el admin edita y el sitio puede tardar hasta 5 min (s-maxage) en
+// mostrarlo. La lista de inactivos (/team/all) no entra: es de admin.
+const RECURSOS = new Set(['releases', 'artists', 'genres', 'team'])
 
 // Fresco 5 min; después el CDN sirve la copia vieja al instante y revalida por
 // detrás durante una semana. Ese stale-while-revalidate largo es lo que hace
