@@ -61,6 +61,9 @@ export const getReleases = async (page, limit) => {
   const offset = (page - 1) * limit
 
   const { count, rows: releases } = await Release.findAndCountAll({
+    // distinct: con el include de una relación muchos-a-muchos, COUNT cuenta
+    // filas del JOIN y no lanzamientos (uno con dos artistas contaba dos veces): el total y totalPages salían inflados.
+    distinct: true,
     include: [
       { model: Artist, as: 'artists' },
       { model: Genre, as: 'genre', attributes: ['id', 'name'] },

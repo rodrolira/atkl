@@ -1,4 +1,5 @@
 import { addRelease as svcAddRelease, getReleases as svcGetReleases, getReleaseById as svcGetReleaseById } from '../src/services/releaseService.js';
+import { getArtists as svcGetArtists } from '../src/services/artistService.js';
 import { getAllGenres as svcGetAllGenres, getGenreById as svcGetGenreById } from '../src/services/genreService.js';
 
 import Release from '../src/models/release.model.js';
@@ -20,6 +21,14 @@ describe('releaseService', () => {
     expect(result.pagination.page).toBe(1);
     expect(result.pagination.limit).toBe(10);
     expect(result.pagination.totalPages).toBe(1);
+  });
+
+  test('getReleases cuenta lanzamientos distintos, no filas del JOIN con artistas', async () => {
+    Release.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
+
+    await svcGetReleases(1, 10);
+
+    expect(Release.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({ distinct: true }));
   });
 
   test('getReleaseById returns the release', async () => {
@@ -56,5 +65,17 @@ describe('genreService', () => {
   test('getGenreById throws when not found', async () => {
     Genre.findByPk.mockResolvedValue(null);
     await expect(svcGetGenreById(999)).rejects.toThrow('Genre not found');
+  });
+});
+
+describe('artistService', () => {
+  test('getArtists cuenta artistas distintos, no filas del JOIN con roles', async () => {
+    // El caso real: 3 artistas en la base y la API informaba total 6.
+    Artist.findAndCountAll.mockResolvedValue({ count: 3, rows: [] });
+
+    const result = await svcGetArtists(1, 100);
+
+    expect(Artist.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({ distinct: true }));
+    expect(result.pagination.total).toBe(3);
   });
 });

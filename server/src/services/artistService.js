@@ -196,6 +196,9 @@ export const getArtists = async (page, limit) => {
   const offset = (page - 1) * limit
 
   const { count, rows: artists } = await Artist.findAndCountAll({
+    // distinct: con el include de una relación muchos-a-muchos, COUNT cuenta
+    // filas del JOIN y no artistas (un artista con dos roles contaba dos veces): el total y totalPages salían inflados.
+    distinct: true,
     include: [{
       model: Role,
       as: 'Roles',
