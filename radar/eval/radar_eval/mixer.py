@@ -103,7 +103,7 @@ def _dj_loop(y: np.ndarray, bpm: float, rng: np.random.Generator) -> np.ndarray:
     return np.r_[y[: at + bars4], y[at : len(y) - bars4]]
 
 
-def build_set(cfg: SetConfig, corpus: catalog.Corpus, seed: int):
+def build_set(cfg: SetConfig, corpus: catalog.AnyCorpus, seed: int):
     """Devuelve (audio 16 kHz, lista de Segment)."""
     rng = np.random.default_rng(seed)
     total = int(cfg.minutes * 60 * SR)
@@ -118,7 +118,6 @@ def build_set(cfg: SetConfig, corpus: catalog.Corpus, seed: int):
             choices = [t for t in catalog.catalog_ids(corpus) if t != last]
         tid = int(rng.choice(choices))
         last = tid
-        spec = catalog.spec_for(tid, corpus)
         if cfg.pitch_semitones:
             mode, ratio = "pitch", 1.0
             semis = float(rng.choice([-1, 1]) * rng.uniform(0.5, 1.0) * cfg.pitch_semitones)
@@ -126,12 +125,15 @@ def build_set(cfg: SetConfig, corpus: catalog.Corpus, seed: int):
             ratio = float(1 + rng.uniform(-cfg.max_tempo, cfg.max_tempo))
             mode = "keylock" if rng.random() < cfg.keylock_share else "vinilo"
             semis = 12 * np.log2(ratio) if mode == "vinilo" else 0.0
-        bpm = spec.bpm * ratio
-        body = rng.uniform(120, 200) * SR
+        bpm = catalog.bpm_for(tid, corpus) * ratio
+        audio = catalog.audio_16k(tid, corpus)
+        # Un master corto no alcanza para un slot largo: se acorta el cuerpo para
+        # que fade in + cuerpo + fade out (≤ 1,45 cuerpo) quepan en el master.
+        room = max(0.0, (len(audio) - 2 * SR) / ratio - prev_fade)
+        body = min(rng.uniform(120, 200) * SR, 0.6 * room)
         fade_out = int(min(rng.choice([16, 32, 64]) * 4 * 60 / bpm * SR, 0.45 * body))
         dur = int(prev_fade + body + fade_out)
         src_len = int(dur * ratio) + SR
-        audio = catalog.audio_16k(tid, corpus)
         pos = int(rng.integers(0, max(1, len(audio) - src_len)))
         y = _fit(transform(audio[pos : pos + src_len], mode, ratio, semis), dur)
         if rng.random() < cfg.loop_share:
