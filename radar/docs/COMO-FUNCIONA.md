@@ -197,16 +197,126 @@ cae dentro del crossfade y, si no, la distancia al crossfade; en un corte seco
 el intervalo es un punto. (Es la misma idea que las ventanas de tolerancia de
 `mir_eval` para segmentación musical.)
 
-## 9. Resultados de v1
+## 9. v2: tríos de picos invariantes a tempo y tono
 
-*Pendiente: tabla de `uv run radar eval` completo (catálogo de 60, set de
-2 h). La corrida del banco rápido (catálogo de 30, 2,25 h de sets) dio
-100 % de recall, 0 falsos positivos contra tracks sin relación y 6 contra
-hermanos, error de borde con mediana 0 s y p90 5 s, y ~25 s de proceso por
-hora de audio en un hilo.*
+v1 resuelve el tempo y el tono a fuerza bruta: deforma el set 53 veces y
+hashea cada vez. Eso tiene tres costos: es lento (53 búsquedas por bloque),
+no llega más allá de la grilla (±10 %) y multiplica las coincidencias
+casuales (cada variante es una oportunidad más de que dos loops ajenos se
+alineen por azar). v2 cambia el hash para que no dependa del tempo ni del
+tono, en la línea de Panako (Six y Leman, 2014), escrito desde cero.
 
-## 10. Límites conocidos
+**El hash.** En vez de pares, tríos de picos a < b < c (en tiempo):
 
+- `fb − fa` y `fc − fa`: en escala logarítmica, transponer corre todas las
+  bandas lo mismo, así que las diferencias no cambian con el tono.
+- `(tb − ta) / (tc − ta)`: cambiar el tempo multiplica todos los intervalos
+  por el mismo factor, así que el cociente no cambia (se cuantiza en 32
+  niveles).
+
+Cada pico se combina con los primeros 5 de su zona (hasta 1,5 s después):
+10 tríos por pico.
+
+**Lo que sí cambia, guardado al lado.** La banda exacta del ancla y `tc − ta`
+van en una columna aparte del índice (4 bytes más por fila). Cada
+coincidencia trae así su propia medición: tempo `k = Δt master / Δt set` y
+corrimiento `banda master − banda set`. El tempo y el tono de un segmento
+son la mediana de sus coincidencias, medidos, no elegidos de una grilla. El
+desfase se calcula con ese `k` y con el tiempo contado desde el centro de la
+ventana, para que el error de `k` (±2 % en un Δt corto) no se multiplique por
+la hora de set.
+
+**Lo que salió mal primero (y por qué importa).** La primera versión usaba
+sólo los 19 bits invariantes. Con audio sintético funcionaba; con los masters
+reales **no detectó nada**: 2^19 = 524 mil combinaciones es poco para música
+real, los mismos tríos aparecían en muchos tracks y la stop list se comía casi
+todo (quedaron 10 mil hashes distintos en 63 tracks). La solución fue sumar
+entropía con dos datos que sí cambian con el tempo y el tono, pero en forma
+**gruesa**: el tramo de la banda del ancla (24 bandas = 8 semitonos) y el
+tramo de `tc − ta` en escala logarítmica (factor 1,62 por tramo). Para no
+perder la invariancia, la consulta pregunta también por el tramo vecino
+cuando el tempo o el tono admitidos (±20-25 %, ±3 semitonos) podrían haberlo
+cruzado: es *multi-probe*, la misma técnica que se usa en búsqueda por
+similitud (LSH). Son a lo sumo 4 consultas por trío y sigue siendo una sola
+pasada. Con 26 bits quedaron 1,2 millones de hashes distintos, y un master
+limpio pasó de 8-23 coincidencias por ventana a 480-1346, contra un máximo de
+7 del resto del catálogo.
+
+**Umbral.** La separación es mucho mayor que en v1, pero cuando dos tracks
+suenan juntos aparecen ráfagas de hasta 48 coincidencias de un tercero. El
+umbral por ventana de v2 es 35 (v1: 20), elegido barriendo 20-40 sobre los
+sets reales: desde 30 no hay falsos positivos y hasta 35 no se pierde recall.
+
+## 10. Resultados: v1 contra v2
+
+Banco rápido con los **masters reales**: un catálogo de 63 tracks y 68
+señuelos, de los cuales 34 suenan en los sets y 34 son fondo de la stop list.
+Se corrió con dos semillas, es decir, dos juegos de sets distintos. Cada
+juego tiene 8 condiciones y 2,5 h de audio, así que son 5 h de audio por
+algoritmo. Los sets son los mismos para v1 y para v2.
+
+```
+uv run radar eval --rapido --algo v1 --reales <carpeta> [--semilla 2]
+uv run radar eval --rapido --algo v2 --reales <carpeta> [--semilla 2]
+```
+
+| | v1 | v2 |
+|---|---|---|
+| tracks en los sets | 42 | 42 |
+| detectados (TP) | 35 | 37 |
+| falsos positivos | 6 | **0** |
+| precisión | 85,4 % | **100 %** |
+| recall | 83,3 % | 88,1 % |
+| recall sin la condición "sala" | 92,1 % | 94,7 % |
+| FP por hora (sólo señuelos) | 1 en 1 h | 0 en 1 h |
+| recall en tempo ±10-16 % | 3 / 5 | **5 / 5** |
+| error de borde, inicio p90 | 0 s / 17 s (semillas 1 / 2) | 1,6 s / 0,5 s |
+| error de tempo, mediana | 0,2 % | 0,3 % |
+| proceso | ~25 s por hora de audio | **~8 s por hora** |
+| RAM pico | 160-350 MB | 210-440 MB |
+| índice en disco (63 + 34 tracks) | 25 MB | 50 MB |
+
+**Qué se lee ahí:**
+
+- **Precisión.** Es lo que más importa en un reporte de reproducciones. v1
+  confundió tracks reales entre sí: un master ajeno dio coincidencias con el
+  track 28 incluso sonando limpio. v2 no dio ningún falso positivo en 5 h. La
+  diferencia sale de no probar 53 variantes: cada una es otra oportunidad de
+  una alineación casual.
+- **Tempo fuera de la grilla.** Entre ±10 y ±16 %, v1 detecta los tracks que
+  caen cerca del borde de su grilla y, a veces, al track equivocado. v2 los
+  encontró todos y midió el tempo con 0,2 % de error.
+- **Velocidad.** Es una sola pasada contra 53, así que un set de 2 h se
+  procesa en ~16 s en un hilo. La meta era menos de 10 min.
+- **Costo.** El índice ocupa el doble (10 tríos por pico más la columna
+  `extra`) y usa algo más de RAM. Con el catálogo de ATKL sigue siendo chico.
+- **Sala.** Es la condición débil de los dos: PA saturada, respuesta de una
+  sala real y público a 6 dB. v2 encontró 1 de 4 tracks y v1 0 de 4. La
+  saturación aplana los picos del espectro y deja menos de qué agarrarse.
+  Sin esta condición, los dos pasan la meta de 90 % de recall.
+- **Bordes.** La mediana es 0 s en los dos: el borde cae dentro del
+  crossfade. El p90 de v1 se dispara en la semilla 2 (53 s en "pitch") porque
+  arranca la detección en un tramo vecino equivocado. En v2 ningún p90 pasa
+  de 2,2 s, salvo el único track de "sala" (18,5 s).
+
+**Propuesta:** que v2 sea el algoritmo por defecto para índices nuevos
+desde la Fase 3. v1 quedaría en el código como referencia y para el banco.
+
+Antes de tener los masters, v1 se midió con el banco sintético: un catálogo
+de 30 tracks y 2,25 h de sets. Dio 100 % de recall, 0 falsos positivos
+contra tracks sin relación y 6 contra hermanos (ver los límites), con un
+error de borde de mediana 0 s y p90 5 s.
+
+Son números de un banco **rápido**: 15-30 min por condición y 42 tracks
+detectables. Alcanzan para comparar los dos algoritmos sobre los mismos
+sets, no para dar intervalos de confianza. Un track más o menos mueve el
+recall en 2-3 puntos.
+
+## 11. Límites conocidos
+
+- **Sala saturada.** La condición más dura del banco (ver la sección 10):
+  ninguno de los dos algoritmos encuentra ahí más de un track de cuatro.
+  Hacen falta grabaciones reales de club para saber si el banco exagera.
 - **Hermanos.** Si un track ajeno comparte el riff principal con uno del
   catálogo, v1 lo detecta como ese track. En la vida real eso es un remix, un
   edit o un sample compartido: vale la pena que alguien lo revise, pero no es
@@ -217,15 +327,15 @@ hora de audio en un hilo.*
 - **Intros y outros de percusión.** Si el DJ mezcla sobre un intro de sólo
   kick y hats compartidos, no hay nada que identifique al track hasta que
   entra el riff: la detección arranca ahí.
-- **Datos sintéticos.** Las cifras de arriba son indicativas. Un sintetizador
-  no reproduce la variedad de un catálogo real: hacen falta los masters de
-  ATKL y sets reales grabados en club para medir de verdad (decisión D7 del
-  plan).
+- **Sets simulados.** Desde la Fase 2 el banco usa los masters reales
+  (`radar eval --reales <carpeta>`, con `catalogo/` y `senuelos/`), pero los
+  sets siguen siendo mezclas simuladas. Falta medir con sets reales grabados
+  en club, con su ground truth anotado a mano.
 - **Catálogos de menos de 10 tracks.** El piso de ruido se mide contra el
   resto del catálogo; con 2 tracks no hay contra qué comparar y la
   percusión compartida da falsos positivos (medido: con 2 tracks, un ajeno
   salió detectado; con 12, ninguno). `radar scan` avisa en ese caso. Cargar
   tracks ajenos con `ingest --fondo` ayuda a la stop list, no al piso.
-- **Tempo fuera de ±10 %.** La grilla llega hasta 0,90-1,10. Un DJ que pone un
-  track de 140 a 160 BPM (+14 %) no se detecta en v1; los hashes invariantes a
-  escala de la Fase 2 apuntan a eso.
+- **Tempo fuera de rango.** La grilla de v1 llega hasta 0,90-1,10: un track
+  de 140 puesto a 160 BPM (+14 %) no se detecta. v2 acepta 0,80-1,25 y ±3
+  semitonos; más allá, ninguno de los dos.
