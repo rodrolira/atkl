@@ -135,7 +135,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from radar_eval.run import run
 
     only = [s.strip() for s in args.solo.split(",")] if args.solo else None
-    run(quick=args.rapido, only=only, seed=args.semilla)
+    run(quick=args.rapido, only=only, seed=args.semilla, log=lambda m: print(m, flush=True))
     return 0
 
 

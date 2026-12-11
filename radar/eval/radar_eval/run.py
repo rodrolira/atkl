@@ -117,6 +117,8 @@ def run(quick: bool = False, only: list[str] | None = None, seed: int = 1, log=p
         s.seconds, s.peak_mb = time.perf_counter() - t0, mem.peak / 2**20
         results[cond.name] = s
         total.add(s)
+        log(HEADER)  # cada fila apenas termina: si el proceso muere, lo medido queda
+        log(row(cond.name, s))
     log("")
     log(HEADER)
     for name, s in results.items():
