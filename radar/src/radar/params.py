@@ -57,13 +57,19 @@ class Params:
     pitch_max_bands: int = 6  # ±2 semitonos
 
     # --- Decisión ---
-    window_min_score: int = 12  # coincidencias alineadas mínimas por ventana
-    # ...y además N veces el "piso de ruido" de esa ventana: la mediana del
-    # puntaje de todos los tracks del catálogo en el mismo momento del set.
-    window_min_ratio: float = 4.0
+    window_min_score: int = 20  # coincidencias alineadas mínimas por ventana
+    # ...y además N veces el "piso de ruido" de esa ventana: el percentil 90
+    # del puntaje de todos los tracks del catálogo en el mismo momento del set.
+    window_min_ratio: float = 3.5
+    floor_quantile: float = 0.9
     segment_min_windows: int = 3  # ~30 s
     segment_max_gap: int = 2  # ventanas vacías toleradas dentro de un segmento
     segment_min_score: int = 60  # suma de coincidencias del segmento
+    # Histéresis: un segmento ya confirmado por ventanas fuertes se extiende
+    # por ventanas vecinas más débiles del mismo track (el fade in y el fade
+    # out, donde el otro track tapa a este). No crea segmentos nuevos.
+    extend_min_score: int = 8
+    extend_min_ratio: float = 1.5
 
     @property
     def frames_per_second(self) -> float:

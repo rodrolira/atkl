@@ -12,7 +12,7 @@ WF = P.window_seconds * P.frames_per_second  # cuadros por ventana
 def hits(rows):
     """rows: (ventana, track, puntaje, variante)."""
     w, tr, sc, vi = (np.array(c) for c in zip(*rows))
-    return WindowHits(w, tr, sc, vi, w * WF + 1.0, (w + 1) * WF - 1.0)
+    return WindowHits(w, tr, sc, vi, w * WF + 1.0, (w + 1) * WF - 1.0, np.zeros_like(w))
 
 
 def test_two_overlapping_tracks_give_two_segments():
@@ -34,6 +34,15 @@ def test_small_gap_is_bridged_big_gap_splits():
     assert len(segment(hits(rows), GRID, P, n_tracks=1)) == 1
     rows = [(w, 1, 50, 0) for w in (0, 1, 2, 10, 11, 12)]  # hueco de 7
     assert len(segment(hits(rows), GRID, P, n_tracks=1)) == 2
+
+
+def test_weak_edges_extend_a_segment_but_never_create_one():
+    weak = P.extend_min_score + 2  # bajo el umbral fuerte, sobre el de extensión
+    rows = [(1, 1, weak, 0), (2, 1, weak, 0)] + [(w, 1, 80, 0) for w in range(3, 7)]
+    det = segment(hits(rows), GRID, P, n_tracks=1)[0]
+    assert det.start_s < P.frame_to_seconds(2 * WF)  # arrancó en la ventana 1
+    only_weak = [(w, 1, weak, 0) for w in range(0, 8)]
+    assert segment(hits(only_weak), GRID, P, n_tracks=1) == []
 
 
 def test_noise_floor_uses_whole_catalog():

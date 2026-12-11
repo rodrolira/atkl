@@ -54,6 +54,7 @@ class WindowHits(NamedTuple):
     variant: np.ndarray  # índice en la lista de variantes
     t_first: np.ndarray  # primer y último cuadro del set con coincidencias
     t_last: np.ndarray
+    offset: np.ndarray  # desfase t_ref - t_set (cuadros, escala deformada)
 
 
 def variants(p: Params) -> list[Variant]:
@@ -124,31 +125,33 @@ def _score_variant(peaks: Peaks, index: Index, v: Variant, p: Params):
     pick = best[last_of_group]
     pick = pick[score[pick] >= KEEP_MIN_SCORE]
     g = group[pick]
+    obin = (uniq[pick] & ((1 << _BIN_BITS) - 1)) - _BIN_BIAS
     return (
         g >> _TRACK_BITS,
         g & ((1 << _TRACK_BITS) - 1),
         score[pick],
         t_first[pick],
         t_last[pick],
+        (obin + 1) * p.offset_bin_frames,  # centro de los dos bins sumados
     )
 
 
 def window_hits(peaks: Peaks, index: Index, p: Params, grid: list[Variant]) -> WindowHits:
     """Prueba todas las variantes y se queda con la mejor por (ventana, track)."""
-    cols: list[list[np.ndarray]] = [[], [], [], [], [], []]
+    cols: list[list[np.ndarray]] = [[] for _ in WindowHits._fields]
     for vi, v in enumerate(grid):
         res = _score_variant(peaks, index, v, p)
         if res is None:
             continue
-        w, tr, sc, t0, t1 = res
-        for col, arr in zip(cols, (w, tr, sc, np.full(len(w), vi), t0, t1)):
+        w, tr, sc, t0, t1, off = res
+        for col, arr in zip(cols, (w, tr, sc, np.full(len(w), vi), t0, t1, off)):
             col.append(arr)
     if not cols[0]:
         z = np.zeros(0, np.int64)
-        return WindowHits(z, z, z, z, z.astype(float), z.astype(float))
-    w, tr, sc, vi, t0, t1 = (np.concatenate(c) for c in cols)
+        return WindowHits(z, z, z, z, z.astype(float), z.astype(float), z)
+    w, tr, sc, vi, t0, t1, off = (np.concatenate(c) for c in cols)
     group = (w << _TRACK_BITS) | tr
     order = np.lexsort((sc, group))
     last = np.r_[np.flatnonzero(np.diff(group[order])), len(order) - 1]
     k = order[last]
-    return WindowHits(w[k], tr[k], sc[k], vi[k], t0[k], t1[k])
+    return WindowHits(w[k], tr[k], sc[k], vi[k], t0[k], t1[k], off[k])
