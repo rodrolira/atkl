@@ -106,15 +106,26 @@ def pair_hashes(
 # mismo y las diferencias fb - fa, fc - fa no cambian. Un hash con esas tres
 # cosas sirve a cualquier tempo y tono: no hace falta probar variantes.
 #
+#     bits 22-25  tramo de Δt13 en escala log (factor 1,62 por tramo)
+#     bits 19-21  tramo de la banda del ancla (24 bandas = 8 semitonos)
 #     bits 12-18  fb - fa + 64
 #     bits  5-11  fc - fa + 64
 #     bits  0-4   cociente cuantizado en 32 niveles
 #
-# Lo que SÍ cambia con el tempo y el tono (la banda del ancla y tc - ta) se
-# guarda al lado, en `extra`: de cada coincidencia sale una estimación del
-# tempo (Δt del master / Δt del set) y del corrimiento de bandas.
+# Con solo los 19 bits invariantes, en música real las combinaciones se
+# repiten entre muchos tracks: la stop list se comía casi todo (medido: 10 mil
+# hashes distintos en 63 tracks). Los dos tramos de arriba suman entropía y
+# SÍ cambian con el tempo y el tono, pero de a poco: la consulta pregunta
+# también por el tramo vecino cuando el tempo o el tono admitidos podrían
+# haberlo cruzado (multi-probe). A lo sumo 4 consultas por trío.
+#
+# El valor exacto de la banda del ancla y de tc - ta se guarda al lado, en
+# `extra`: de cada coincidencia sale una estimación del tempo (Δt del master
+# / Δt del set) y del corrimiento de bandas.
 
 DT_SCALE = 16  # Δt13 se guarda en 1/16 de cuadro
+F1_BIN_BANDS = 24  # ≥ 2 · v2_max_shift_bands: basta un tramo vecino
+DT_BIN_LOG2 = 0.7  # ≥ 2 · log2(v2_scale_max): basta un tramo vecino
 
 
 def pack_extra(f1: np.ndarray, dt13: np.ndarray) -> np.ndarray:
@@ -148,11 +159,30 @@ def _targets(t: np.ndarray, f: np.ndarray, p: Params, max_band: int) -> np.ndarr
     return cand
 
 
-def triplet_hashes(t: np.ndarray, f: np.ndarray, p: Params, max_band: int = 255) -> Hashes:
+def _dt_bin(d13: np.ndarray) -> np.ndarray:
+    return np.floor(np.log2(np.maximum(d13, 1.0)) / DT_BIN_LOG2).astype(np.int64)
+
+
+def _bin_pairs(f1: np.ndarray, d13: np.ndarray, p: Params, probe: bool, max_band: int):
+    """Tramos (banda, Δt) a consultar: el propio, o los que el master podría tener."""
+    if not probe:
+        return [(f1 // F1_BIN_BANDS, _dt_bin(d13), np.ones(len(f1), bool))]
+    top = max_band // F1_BIN_BANDS  # 3 bits alcanzan mientras max_band < 192
+    f_lo = np.clip((f1 - p.v2_max_shift_bands) // F1_BIN_BANDS, 0, top)
+    f_hi = np.clip((f1 + p.v2_max_shift_bands) // F1_BIN_BANDS, 0, top)
+    d_lo, d_hi = _dt_bin(d13 * p.v2_scale_min), _dt_bin(d13 * p.v2_scale_max)
+    every = np.ones(len(f1), bool)
+    return [(f_lo, d_lo, every), (f_hi, d_lo, f_hi != f_lo),
+            (f_lo, d_hi, d_hi != d_lo), (f_hi, d_hi, (f_hi != f_lo) & (d_hi != d_lo))]
+
+
+def triplet_hashes(t: np.ndarray, f: np.ndarray, p: Params, max_band: int = 255,
+                   probe: bool = False) -> Hashes:
+    """Tríos de picos. `probe=True` (consulta) agrega las variantes de tramo vecino."""
     t = np.asarray(t, np.float64)
     f = np.rint(np.asarray(f, np.float64)).astype(np.int64)
     cand = _targets(t, f, p, max_band)
-    ratio_bits = (p.v2_ratio_bins - 1).bit_length()
+    rb = (p.v2_ratio_bins - 1).bit_length()
     hashes, anchors, extras = [], [], []
     for a in range(p.v2_targets):
         for b in range(a + 1, p.v2_targets):
@@ -160,13 +190,13 @@ def triplet_hashes(t: np.ndarray, f: np.ndarray, p: Params, max_band: int = 255)
             j2, j3 = cand[i, a], cand[i, b]
             d12, d13 = t[j2] - t[i], t[j3] - t[i]
             r = np.clip((d12 / d13 * p.v2_ratio_bins).astype(np.int64), 0, p.v2_ratio_bins - 1)
-            hashes.append(
-                ((f[j2] - f[i] + 64).astype(np.uint32) << (ratio_bits + 7))
-                | ((f[j3] - f[i] + 64).astype(np.uint32) << ratio_bits)
-                | r.astype(np.uint32)
-            )
-            anchors.append(t[i])
-            extras.append(pack_extra(f[i], d13))
+            core = (((f[j2] - f[i] + 64) << (rb + 7)) | ((f[j3] - f[i] + 64) << rb) | r).astype(np.uint32)
+            extra = pack_extra(f[i], d13)
+            for fb, db, use in _bin_pairs(f[i], d13, p, probe, max_band):
+                hashes.append(core[use] | (fb[use].astype(np.uint32) << (rb + 14))
+                              | (db[use].astype(np.uint32) << (rb + 17)))
+                anchors.append(t[i][use])
+                extras.append(extra[use])
     if not hashes:
         empty = np.zeros(0)
         return Hashes(np.zeros(0, np.uint32), empty, empty, np.zeros(0, np.uint32))

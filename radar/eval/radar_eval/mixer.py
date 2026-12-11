@@ -47,6 +47,7 @@ class SetConfig:
     minutes: float
     catalog_share: float = 0.5
     max_tempo: float = 0.08
+    min_tempo: float = 0.0  # >0: |tempo| entre min y max (p. ej. fuera de la grilla de v1)
     keylock_share: float = 0.5
     pitch_semitones: float = 0.0  # >0: modo "pitch", transpone ±este valor
     loop_share: float = 0.0
@@ -122,7 +123,10 @@ def build_set(cfg: SetConfig, corpus: catalog.AnyCorpus, seed: int):
             mode, ratio = "pitch", 1.0
             semis = float(rng.choice([-1, 1]) * rng.uniform(0.5, 1.0) * cfg.pitch_semitones)
         else:
-            ratio = float(1 + rng.uniform(-cfg.max_tempo, cfg.max_tempo))
+            if cfg.min_tempo:
+                ratio = float(1 + rng.choice([-1, 1]) * rng.uniform(cfg.min_tempo, cfg.max_tempo))
+            else:  # rama aparte: no cambia la secuencia aleatoria de los sets ya generados
+                ratio = float(1 + rng.uniform(-cfg.max_tempo, cfg.max_tempo))
             mode = "keylock" if rng.random() < cfg.keylock_share else "vinilo"
             semis = 12 * np.log2(ratio) if mode == "vinilo" else 0.0
         bpm = catalog.bpm_for(tid, corpus) * ratio

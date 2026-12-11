@@ -37,7 +37,8 @@ def conditions(quick: bool) -> list[Condition]:
         Condition("publico", "público SNR 10 dB", SetConfig(m), ("publico",)),
         Condition("sala", "sala: PA saturada + IR + público 6 dB", SetConfig(m), ("sala",)),
         Condition("senuelos", "solo tracks ajenos (FP/h)", SetConfig(30 if quick else 60, only_decoys=True)),
-        Condition("tempo16", "tempo ±16 % (fuera de la grilla de v1)", SetConfig(m, max_tempo=0.16)),
+        Condition("tempo16", "tempo entre ±10 y ±16 % (fuera de la grilla de v1)",
+                  SetConfig(m, max_tempo=0.16, min_tempo=0.10)),
     ]
 
 

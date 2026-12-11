@@ -29,10 +29,14 @@ def random_peaks(n: int = 400, seed: int = 0):
 
 def test_triplets_survive_tempo_and_pitch():
     t, f = random_peaks()
-    base = set(triplet_hashes(t, f, V2).hash.tolist())
-    # tempo +7 % (tiempos /1,07) y +5 bandas: los hashes deben ser casi los mismos
-    moved = set(triplet_hashes(t / 1.07, f + 5, V2).hash.tolist())
+    base = set(triplet_hashes(t, f, V2).hash.tolist())  # lo que guarda el índice
+    # tempo +7 % (tiempos /1,07) y +5 bandas: la consulta con multi-probe
+    # tiene que preguntar por casi todos los hashes del índice
+    moved = set(triplet_hashes(t / 1.07, f + 5, V2, probe=True).hash.tolist())
     assert len(base & moved) / len(base) > 0.7
+    # sin multi-probe se pierden los que cruzaron un tramo
+    plain = set(triplet_hashes(t / 1.07, f + 5, V2).hash.tolist())
+    assert len(base & plain) < len(base & moved)
 
 
 def test_extra_measures_tempo_and_shift():

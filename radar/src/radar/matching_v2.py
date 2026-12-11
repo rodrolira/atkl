@@ -44,7 +44,7 @@ def _empty() -> tuple[WindowHits, list[Variant]]:
 
 def window_hits_v2(peaks: Peaks, index: Index, p: Params) -> tuple[WindowHits, list[Variant]]:
     """Mejor (ventana, track) con una variante medida por fila (no elegida de una grilla)."""
-    h = triplet_hashes(peaks.t, peaks.f, p, max_band=n_bands(p) - 1)
+    h = triplet_hashes(peaks.t, peaks.f, p, max_band=n_bands(p) - 1, probe=True)
     m = index.lookup(h.hash)
     if len(m.query) == 0 or m.extra is None:
         return _empty()
