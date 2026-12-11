@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import psutil
 
-from radar.params import Params
+from radar.params import DEFAULT, V2
 from radar.scan import scan_file
 
 from . import catalog, degrade
@@ -37,6 +37,7 @@ def conditions(quick: bool) -> list[Condition]:
         Condition("publico", "público SNR 10 dB", SetConfig(m), ("publico",)),
         Condition("sala", "sala: PA saturada + IR + público 6 dB", SetConfig(m), ("sala",)),
         Condition("senuelos", "solo tracks ajenos (FP/h)", SetConfig(30 if quick else 60, only_decoys=True)),
+        Condition("tempo16", "tempo ±16 % (fuera de la grilla de v1)", SetConfig(m, max_tempo=0.16)),
     ]
 
 
@@ -94,12 +95,18 @@ def row(name: str, s: Score) -> str:
     )
 
 
-def run(quick: bool = False, only: list[str] | None = None, seed: int = 1, log=print) -> dict:
-    p = Params()
-    corpus = catalog.Corpus(n_catalog=30, n_decoys=20, n_siblings=5, n_background=15) if quick else catalog.Corpus()
+def run(quick: bool = False, only: list[str] | None = None, seed: int = 1, log=print,
+        real: str | None = None, algo: str = "v1") -> dict:
+    p = V2 if algo == "v2" else DEFAULT
+    if real:
+        corpus = catalog.RealCorpus(real)
+    elif quick:
+        corpus = catalog.Corpus(n_catalog=30, n_decoys=20, n_siblings=5, n_background=15)
+    else:
+        corpus = catalog.Corpus()
     log(f"Índice del catálogo ({corpus.tag}, {p.algo_version})...")
     t0 = time.perf_counter()
-    index = catalog.build_index(corpus, p, DATA, log=lambda m: None)
+    index = catalog.build_index(corpus, p, DATA, log=log)
     log(f"  {len(index.tracks)} tracks, {len(index):,} hashes, {time.perf_counter() - t0:.0f} s")
     folder = DATA / f"sets-{corpus.tag}-s{seed}-{'rapido' if quick else 'completo'}"
     results, total = {}, Score()

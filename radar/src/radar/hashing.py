@@ -26,6 +26,7 @@ class Hashes(NamedTuple):
     hash: np.ndarray  # uint32
     t_anchor: np.ndarray  # float64, cuadros (en la escala ya deformada)
     t_source: np.ndarray  # float64, cuadros en la escala original del audio
+    extra: np.ndarray | None = None  # v2: banda del ancla y Δt13, ver pack_extra
 
 
 def pack(f1: np.ndarray, df: np.ndarray, dt: np.ndarray) -> np.ndarray:
@@ -95,3 +96,79 @@ def pair_hashes(
         empty = np.zeros(0)
         return Hashes(np.zeros(0, np.uint32), empty, empty)
     return Hashes(np.concatenate(hashes), np.concatenate(anchors), np.concatenate(sources))
+
+
+# --- v2: tríos invariantes a tempo y tono -----------------------------------
+#
+# Tres picos a < b < c (en tiempo). Si el DJ cambia el tempo por un factor k,
+# todos los intervalos se multiplican por k y el cociente (tb - ta)/(tc - ta)
+# no cambia. Si transpone (con o sin keylock), todas las bandas se corren lo
+# mismo y las diferencias fb - fa, fc - fa no cambian. Un hash con esas tres
+# cosas sirve a cualquier tempo y tono: no hace falta probar variantes.
+#
+#     bits 12-18  fb - fa + 64
+#     bits  5-11  fc - fa + 64
+#     bits  0-4   cociente cuantizado en 32 niveles
+#
+# Lo que SÍ cambia con el tempo y el tono (la banda del ancla y tc - ta) se
+# guarda al lado, en `extra`: de cada coincidencia sale una estimación del
+# tempo (Δt del master / Δt del set) y del corrimiento de bandas.
+
+DT_SCALE = 16  # Δt13 se guarda en 1/16 de cuadro
+
+
+def pack_extra(f1: np.ndarray, dt13: np.ndarray) -> np.ndarray:
+    return (f1.astype(np.uint32) << 16) | np.rint(dt13 * DT_SCALE).astype(np.uint32)
+
+
+def unpack_extra(extra: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    extra = extra.astype(np.uint32)
+    return (extra >> 16).astype(np.int64), (extra & 0xFFFF).astype(np.float64) / DT_SCALE
+
+
+def _targets(t: np.ndarray, f: np.ndarray, p: Params, max_band: int) -> np.ndarray:
+    """Para cada pico, los índices de los primeros `v2_targets` picos de su zona (-1 si faltan)."""
+    n = len(t)
+    in_range = (f >= 0) & (f <= max_band)
+    cand = np.full((n, p.v2_targets), -1, np.int64)
+    taken = np.zeros(n, np.int64)
+    for j in range(1, min(LOOKAHEAD, n)):
+        i = np.arange(n - j)
+        k = i + j
+        dt = t[k] - t[i]
+        ok = (
+            (taken[i] < p.v2_targets) & (dt >= p.dt_min) & (dt <= p.v2_dt_max)
+            & (np.abs(f[k] - f[i]) <= p.df_max) & in_range[i] & in_range[k]
+        )
+        sel = i[ok]
+        cand[sel, taken[sel]] = k[ok]
+        taken[sel] += 1
+        if np.all(t[j:] - t[: n - j] > p.v2_dt_max + 0.5):
+            break
+    return cand
+
+
+def triplet_hashes(t: np.ndarray, f: np.ndarray, p: Params, max_band: int = 255) -> Hashes:
+    t = np.asarray(t, np.float64)
+    f = np.rint(np.asarray(f, np.float64)).astype(np.int64)
+    cand = _targets(t, f, p, max_band)
+    ratio_bits = (p.v2_ratio_bins - 1).bit_length()
+    hashes, anchors, extras = [], [], []
+    for a in range(p.v2_targets):
+        for b in range(a + 1, p.v2_targets):
+            i = np.flatnonzero((cand[:, a] >= 0) & (cand[:, b] >= 0))
+            j2, j3 = cand[i, a], cand[i, b]
+            d12, d13 = t[j2] - t[i], t[j3] - t[i]
+            r = np.clip((d12 / d13 * p.v2_ratio_bins).astype(np.int64), 0, p.v2_ratio_bins - 1)
+            hashes.append(
+                ((f[j2] - f[i] + 64).astype(np.uint32) << (ratio_bits + 7))
+                | ((f[j3] - f[i] + 64).astype(np.uint32) << ratio_bits)
+                | r.astype(np.uint32)
+            )
+            anchors.append(t[i])
+            extras.append(pack_extra(f[i], d13))
+    if not hashes:
+        empty = np.zeros(0)
+        return Hashes(np.zeros(0, np.uint32), empty, empty, np.zeros(0, np.uint32))
+    ta = np.concatenate(anchors)
+    return Hashes(np.concatenate(hashes), ta, ta, np.concatenate(extras))

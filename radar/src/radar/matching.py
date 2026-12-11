@@ -89,9 +89,20 @@ def _score_variant(peaks: Peaks, index: Index, v: Variant, p: Params):
     obin = np.floor(offset / p.offset_bin_frames).astype(np.int64)
     t_src = hq.t_source[m.query]
     window = np.floor(t_src / (p.window_seconds * p.frames_per_second)).astype(np.int64)
+    return best_bins(window, m.track, obin, t_src, p.offset_bin_frames)[0]
+
+
+def best_bins(window: np.ndarray, track: np.ndarray, obin: np.ndarray, t_src: np.ndarray,
+              bin_frames: int):
+    """Mejor bin de desfase por (ventana, track).
+
+    Devuelve (columnas de WindowHits sin variante, orden, inicio y largo de las
+    coincidencias de cada bin elegido dentro del orden). Lo último sirve para
+    calcular estadísticos de las coincidencias del bin (v2: tempo y tono).
+    """
     key = (
         (window << (_TRACK_BITS + _BIN_BITS))
-        | (m.track.astype(np.int64) << _BIN_BITS)
+        | (track.astype(np.int64) << _BIN_BITS)
         | (obin + _BIN_BIAS)
     )
     order = np.lexsort((t_src, key))  # por clave y, dentro de cada clave, por tiempo
@@ -126,14 +137,15 @@ def _score_variant(peaks: Peaks, index: Index, v: Variant, p: Params):
     pick = pick[score[pick] >= KEEP_MIN_SCORE]
     g = group[pick]
     obin = (uniq[pick] & ((1 << _BIN_BITS) - 1)) - _BIN_BIAS
-    return (
+    cols = (
         g >> _TRACK_BITS,
         g & ((1 << _TRACK_BITS) - 1),
         score[pick],
         t_first[pick],
         t_last[pick],
-        (obin + 1) * p.offset_bin_frames,  # centro de los dos bins sumados
+        (obin + 1) * bin_frames,  # centro de los dos bins sumados
     )
+    return cols, order, starts[pick], count[pick]
 
 
 def window_hits(peaks: Peaks, index: Index, p: Params, grid: list[Variant]) -> WindowHits:

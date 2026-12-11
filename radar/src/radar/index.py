@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .hashing import Hashes, pair_hashes
+from .hashing import Hashes, pair_hashes, triplet_hashes
 from .params import Params
 from .spectrum import Peaks, n_bands, peaks_from_signal
 
@@ -35,9 +35,12 @@ class Matches(NamedTuple):
     query: np.ndarray  # índice del hash de consulta
     track: np.ndarray  # int32
     t_ref: np.ndarray  # float32, cuadros dentro del track
+    extra: np.ndarray | None = None  # v2: banda del ancla y Δt13 del master
 
 
 def fingerprint_peaks(peaks: Peaks, p: Params) -> Hashes:
+    if p.algo == "v2":
+        return triplet_hashes(peaks.t, peaks.f, p, max_band=n_bands(p) - 1)
     return pair_hashes(peaks.t, peaks.f, p, max_band=n_bands(p) - 1)
 
 
@@ -49,15 +52,20 @@ class Index:
     def __init__(self, p: Params) -> None:
         self.p = p
         self.tracks: dict[int, TrackInfo] = {}
-        self._parts: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        self._parts: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray | None]] = {}
         self._background: list[np.ndarray] = []
         self.background_sources: list[str] = []  # para no repetir al re-ingerir
         self._built = False
 
     # --- Construcción ---
-    def add(self, info: TrackInfo, hashes: np.ndarray, times: np.ndarray) -> None:
+    def add(self, info: TrackInfo, hashes: np.ndarray, times: np.ndarray,
+            extra: np.ndarray | None = None) -> None:
         self.tracks[info.track_id] = info
-        self._parts[info.track_id] = (hashes.astype(np.uint32), times.astype(np.float32))
+        self._parts[info.track_id] = (
+            hashes.astype(np.uint32),
+            times.astype(np.float32),
+            None if extra is None else extra.astype(np.uint32),
+        )
         self._built = False
 
     def add_background(self, hashes: np.ndarray, source: str = "") -> None:
@@ -76,7 +84,7 @@ class Index:
 
     def stop_list(self) -> np.ndarray:
         """Hashes presentes en demasiados tracks distintos (catálogo + fondo)."""
-        sets = [np.unique(h) for h, _ in self._parts.values()] + self._background
+        sets = [np.unique(h) for h, _, _ in self._parts.values()] + self._background
         if not sets:
             return np.zeros(0, np.uint32)
         uniq, df = np.unique(np.concatenate(sets), return_counts=True)
@@ -94,10 +102,13 @@ class Index:
         self.hash = h[keep][order]
         self.track = (np.concatenate(tr) if tr else np.zeros(0, np.int32))[keep][order]
         self.time = (np.concatenate(ts) if ts else np.zeros(0, np.float32))[keep][order]
+        ex = [self._parts[i][2] for i in ids]
+        has_extra = bool(ex) and all(e is not None for e in ex)
+        self.extra = np.concatenate(ex)[keep][order] if has_extra else None
         self._built = True
 
     def __len__(self) -> int:
-        return sum(len(h) for h, _ in self._parts.values())
+        return sum(len(h) for h, _, _ in self._parts.values())
 
     # --- Búsqueda ---
     def lookup(self, query: np.ndarray) -> Matches:
@@ -117,14 +128,16 @@ class Index:
         q_idx = np.repeat(np.arange(len(query)), counts)
         starts = np.repeat(lo - (np.cumsum(counts) - counts), counts)
         ref = np.arange(total) + starts
-        return Matches(q_idx, self.track[ref], self.time[ref])
+        extra = None if self.extra is None else self.extra[ref]
+        return Matches(q_idx, self.track[ref], self.time[ref], extra)
 
     # --- Disco ---
     def save(self, folder: str | Path) -> None:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        for tid, (h, t) in self._parts.items():
-            np.savez(folder / f"{tid}.npz", hash=h, time=t)
+        for tid, (h, t, e) in self._parts.items():
+            cols = {"hash": h, "time": t} | ({} if e is None else {"extra": e})
+            np.savez(folder / f"{tid}.npz", **cols)
         if self._background:
             sizes = np.array([len(b) for b in self._background])
             np.savez(folder / "background.npz", hash=np.concatenate(self._background), sizes=sizes)
@@ -148,7 +161,8 @@ class Index:
         for raw in meta["tracks"]:
             info = TrackInfo(**raw)
             with np.load(folder / f"{info.track_id}.npz") as data:
-                index.add(info, data["hash"], data["time"])
+                index.add(info, data["hash"], data["time"],
+                          data["extra"] if "extra" in data.files else None)
         if (folder / "background.npz").exists():
             with np.load(folder / "background.npz") as data:
                 parts = np.split(data["hash"], np.cumsum(data["sizes"])[:-1])

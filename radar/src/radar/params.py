@@ -12,6 +12,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Params:
     algo_version: str = "v1.0"
+    algo: str = "v1"  # "v1": pares + grilla de variantes; "v2": tríos invariantes
 
     # --- Señal ---
     sample_rate: int = 8000  # banda útil hasta 4 kHz: medios, donde están los leads
@@ -36,6 +37,15 @@ class Params:
     dt_min: int = 2  # cuadros
     dt_max: int = 40  # 1,28 s
     df_max: int = 36  # ±1 octava, en bandas
+
+    # --- Hashes de tríos (v2) ---
+    v2_targets: int = 5  # primeros picos de la zona; tríos = pares de ellos (10)
+    v2_dt_max: int = 48  # cuadros entre el primer y el tercer pico (1,5 s)
+    v2_ratio_bins: int = 32  # cuantización de (t2 - t1) / (t3 - t1)
+    v2_offset_bin_frames: int = 8  # el tempo por coincidencia es ruidoso: bins de 256 ms
+    v2_scale_min: float = 0.80  # tempo máximo que se acepta (±20-25 %)
+    v2_scale_max: float = 1.25
+    v2_max_shift_bands: int = 9  # ±3 semitonos
 
     # --- Streaming ---
     block_seconds: float = 30.0
@@ -81,3 +91,4 @@ class Params:
 
 
 DEFAULT = Params()
+V2 = Params(algo="v2", algo_version="v2.0")

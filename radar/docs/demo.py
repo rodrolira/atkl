@@ -133,7 +133,7 @@ def main() -> None:
     for tid, x in ((1, a), (2, b)):
         h = fingerprint_signal(x, P)
         index.add(TrackInfo(tid, f"track {tid}", "demo", len(x) / P.sample_rate, len(h.hash), P.algo_version, "demo"),
-                  h.hash, h.t_anchor)
+                  h.hash, h.t_anchor, h.extra)
 
     # 20 s del track 1 desde el segundo 40, con ruido a 5 dB de SNR.
     sr = P.sample_rate

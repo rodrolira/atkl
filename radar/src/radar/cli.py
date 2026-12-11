@@ -2,7 +2,7 @@
 
     uv run radar ingest <carpeta> [--fondo <carpeta>] [--index data/index]
     uv run radar scan <archivo> [--index data/index] [--json salida.json]
-    uv run radar eval [--rapido] [--solo linea,sala]
+    uv run radar eval [--rapido] [--solo linea,sala] [--reales <carpeta>]
 
 `worker` llega en la Fase 3 (necesita la base de datos y el bucket).
 """
@@ -46,11 +46,10 @@ def _tags(path: Path) -> tuple[str, str]:
     return artist, stem.strip()
 
 
-def _audio_files(folder: Path, known: set[str]):
+def _audio_files(folder: Path, known: set[str], p):
     """(archivo, duración, hashes) de cada audio nuevo de la carpeta."""
     from .audio import AudioError, load_pcm, probe_duration
     from .index import fingerprint_signal
-    from .params import DEFAULT as p
 
     for f in sorted(f for f in folder.rglob("*") if f.suffix.lower() in AUDIO_EXT):
         if str(f) in known:
@@ -62,9 +61,20 @@ def _audio_files(folder: Path, known: set[str]):
             print(f"  ! {f.name}: {e}", file=sys.stderr)
 
 
+def _params(index_dir: Path, algo: str = "v1"):
+    """Los parámetros del índice si ya existe (su versión manda), si no los de `algo`."""
+    from .params import DEFAULT, V2
+
+    meta = index_dir / "tracks.json"
+    if meta.exists():
+        algo = "v2" if json.loads(meta.read_text("utf-8"))["algo_version"].startswith("v2") else "v1"
+    return V2 if algo == "v2" else DEFAULT
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
     from .index import Index, TrackInfo
-    from .params import DEFAULT as p
+
+    p = _params(Path(args.index), args.algo)
 
     folders = [Path(args.carpeta)] + ([Path(args.fondo)] if args.fondo else [])
     missing = [f for f in folders if not f.is_dir()]
@@ -74,14 +84,14 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     index_dir = Path(args.index)
     index = Index.load(index_dir, p) if (index_dir / "tracks.json").exists() else Index(p)
     next_id = max(index.tracks, default=0) + 1
-    for f, duration, h in _audio_files(folders[0], {t.source for t in index.tracks.values()}):
+    for f, duration, h in _audio_files(folders[0], {t.source for t in index.tracks.values()}, p):
         artist, title = _tags(f)
         index.add(TrackInfo(next_id, title, artist, round(duration, 2), len(h.hash),
-                            p.algo_version, str(f)), h.hash, h.t_anchor)
+                            p.algo_version, str(f)), h.hash, h.t_anchor, h.extra)
         print(f"  + [{next_id}] {artist} - {title} ({duration / 60:.1f} min, {len(h.hash):,} hashes)")
         next_id += 1
     if args.fondo:
-        for f, _, h in _audio_files(folders[1], set(index.background_sources)):
+        for f, _, h in _audio_files(folders[1], set(index.background_sources), p):
             index.add_background(h.hash, str(f))
             print(f"  + fondo: {f.name}")
     index.save(index_dir)
@@ -97,10 +107,10 @@ def _mmss(s: float) -> str:
 def cmd_scan(args: argparse.Namespace) -> int:
     from .audio import AudioError
     from .index import Index
-    from .params import DEFAULT as p
     from .scan import scan_file
 
     index_dir = Path(args.index)
+    p = _params(index_dir)
     if not (index_dir / "tracks.json").exists():
         print(f"No hay índice en {index_dir}: corre primero `radar ingest`.", file=sys.stderr)
         return 1
@@ -135,7 +145,8 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from radar_eval.run import run
 
     only = [s.strip() for s in args.solo.split(",")] if args.solo else None
-    run(quick=args.rapido, only=only, seed=args.semilla, log=lambda m: print(m, flush=True))
+    run(quick=args.rapido, only=only, seed=args.semilla, log=lambda m: print(m, flush=True),
+        real=args.reales, algo=args.algo)
     return 0
 
 
@@ -146,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     ing = sub.add_parser("ingest", help="indexa una carpeta de masters")
     ing.add_argument("carpeta")
     ing.add_argument("--fondo", help="carpeta de tracks ajenos: sólo enseñan qué es percusión común")
+    ing.add_argument("--algo", choices=["v1", "v2"], default="v1", help="sólo para un índice nuevo")
     ing.add_argument("--index", default=str(DEFAULT_INDEX))
     ing.set_defaults(fn=cmd_ingest)
 
@@ -159,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--rapido", action="store_true", help="sets cortos y catálogo chico")
     ev.add_argument("--solo", help="condiciones separadas por coma")
     ev.add_argument("--semilla", type=int, default=1)
+    ev.add_argument("--reales", help="carpeta con catalogo/ y senuelos/ (masters reales, locales)")
+    ev.add_argument("--algo", choices=["v1", "v2"], default="v1")
     ev.set_defaults(fn=cmd_eval)
 
     args = parser.parse_args(argv)
