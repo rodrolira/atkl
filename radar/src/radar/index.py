@@ -51,6 +51,7 @@ class Index:
         self.tracks: dict[int, TrackInfo] = {}
         self._parts: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         self._background: list[np.ndarray] = []
+        self.background_sources: list[str] = []  # para no repetir al re-ingerir
         self._built = False
 
     # --- Construcción ---
@@ -59,14 +60,19 @@ class Index:
         self._parts[info.track_id] = (hashes.astype(np.uint32), times.astype(np.float32))
         self._built = False
 
-    def add_background(self, hashes: np.ndarray) -> None:
+    def add_background(self, hashes: np.ndarray, source: str = "") -> None:
         """Track que NO es del catálogo: solo cuenta para la stop list.
 
         Sirve para enseñarle al índice qué suena "a cualquier Hard Techno"
         (kicks, claps, hats de sample packs) sin buscarlo nunca.
         """
         self._background.append(np.unique(hashes.astype(np.uint32)))
+        self.background_sources.append(source)
         self._built = False
+
+    @property
+    def n_background(self) -> int:
+        return len(self._background)
 
     def stop_list(self) -> np.ndarray:
         """Hashes presentes en demasiados tracks distintos (catálogo + fondo)."""
@@ -125,6 +131,7 @@ class Index:
         meta = {
             "algo_version": self.p.algo_version,
             "tracks": [asdict(info) for info in self.tracks.values()],
+            "background_sources": self.background_sources,
         }
         (folder / "tracks.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
 
@@ -144,6 +151,8 @@ class Index:
                 index.add(info, data["hash"], data["time"])
         if (folder / "background.npz").exists():
             with np.load(folder / "background.npz") as data:
-                for part in np.split(data["hash"], np.cumsum(data["sizes"])[:-1]):
-                    index.add_background(part)
+                parts = np.split(data["hash"], np.cumsum(data["sizes"])[:-1])
+            sources = meta.get("background_sources") or [""] * len(parts)
+            for part, source in zip(parts, sources):
+                index.add_background(part, source)
         return index

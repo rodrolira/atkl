@@ -1,6 +1,6 @@
 """CLI de ATKL Radar.
 
-    uv run radar ingest <carpeta> [--index data/index]
+    uv run radar ingest <carpeta> [--fondo <carpeta>] [--index data/index]
     uv run radar scan <archivo> [--index data/index] [--json salida.json]
     uv run radar eval [--rapido] [--solo linea,sala]
 
@@ -24,6 +24,7 @@ from pathlib import Path  # noqa: E402
 
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".aif", ".aiff", ".m4a", ".ogg"}
 DEFAULT_INDEX = Path("data") / "index"
+MIN_RELIABLE_TRACKS = 10  # debajo de esto el piso de ruido relativo no es estimable
 
 
 def _tags(path: Path) -> tuple[str, str]:
@@ -45,37 +46,47 @@ def _tags(path: Path) -> tuple[str, str]:
     return artist, stem.strip()
 
 
-def cmd_ingest(args: argparse.Namespace) -> int:
+def _audio_files(folder: Path, known: set[str]):
+    """(archivo, duración, hashes) de cada audio nuevo de la carpeta."""
     from .audio import AudioError, load_pcm, probe_duration
-    from .index import Index, TrackInfo, fingerprint_signal
+    from .index import fingerprint_signal
     from .params import DEFAULT as p
 
-    folder = Path(args.carpeta)
-    files = sorted(f for f in folder.rglob("*") if f.suffix.lower() in AUDIO_EXT)
-    if not files:
-        print(f"No hay audio en {folder}", file=sys.stderr)
-        return 1
-    index_dir = Path(args.index)
-    index = Index.load(index_dir, p) if (index_dir / "tracks.json").exists() else Index(p)
-    known = {t.source for t in index.tracks.values()}
-    next_id = max(index.tracks, default=0) + 1
-    for f in files:
+    for f in sorted(f for f in folder.rglob("*") if f.suffix.lower() in AUDIO_EXT):
         if str(f) in known:
             print(f"  = ya indexado: {f.name}")
             continue
         try:
-            duration = probe_duration(f)
-            h = fingerprint_signal(load_pcm(f, p.sample_rate), p)
+            yield f, probe_duration(f), fingerprint_signal(load_pcm(f, p.sample_rate), p)
         except AudioError as e:
             print(f"  ! {f.name}: {e}", file=sys.stderr)
-            continue
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    from .index import Index, TrackInfo
+    from .params import DEFAULT as p
+
+    folders = [Path(args.carpeta)] + ([Path(args.fondo)] if args.fondo else [])
+    missing = [f for f in folders if not f.is_dir()]
+    if missing:
+        print(f"No existe la carpeta {missing[0]}", file=sys.stderr)
+        return 1
+    index_dir = Path(args.index)
+    index = Index.load(index_dir, p) if (index_dir / "tracks.json").exists() else Index(p)
+    next_id = max(index.tracks, default=0) + 1
+    for f, duration, h in _audio_files(folders[0], {t.source for t in index.tracks.values()}):
         artist, title = _tags(f)
         index.add(TrackInfo(next_id, title, artist, round(duration, 2), len(h.hash),
                             p.algo_version, str(f)), h.hash, h.t_anchor)
         print(f"  + [{next_id}] {artist} - {title} ({duration / 60:.1f} min, {len(h.hash):,} hashes)")
         next_id += 1
+    if args.fondo:
+        for f, _, h in _audio_files(folders[1], set(index.background_sources)):
+            index.add_background(h.hash, str(f))
+            print(f"  + fondo: {f.name}")
     index.save(index_dir)
-    print(f"Índice en {index_dir}: {len(index.tracks)} tracks. La asociación a releases llega en la Fase 3.")
+    print(f"Índice en {index_dir}: {len(index.tracks)} tracks y {index.n_background} de fondo. "
+          "La asociación a releases llega en la Fase 3.")
     return 0
 
 
@@ -84,6 +95,7 @@ def _mmss(s: float) -> str:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
+    from .audio import AudioError
     from .index import Index
     from .params import DEFAULT as p
     from .scan import scan_file
@@ -92,9 +104,20 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if not (index_dir / "tracks.json").exists():
         print(f"No hay índice en {index_dir}: corre primero `radar ingest`.", file=sys.stderr)
         return 1
+    if not Path(args.archivo).is_file():
+        print(f"No existe el archivo {args.archivo}", file=sys.stderr)
+        return 1
     index = Index.load(index_dir, p)
+    if len(index.tracks) < MIN_RELIABLE_TRACKS or index.n_background == 0:
+        print(f"Aviso: el índice tiene {len(index.tracks)} tracks y {index.n_background} de fondo. "
+              f"Con menos de {MIN_RELIABLE_TRACKS} tracks o sin fondo (`ingest --fondo`), la percusión "
+              "compartida no se filtra y puede haber falsos positivos.", file=sys.stderr)
     t0 = time.perf_counter()
-    dets = scan_file(args.archivo, index, p)
+    try:
+        dets = scan_file(args.archivo, index, p)
+    except AudioError as e:
+        print(f"No se pudo leer el set: {e}", file=sys.stderr)
+        return 1
     elapsed = time.perf_counter() - t0
     print(f"{'inicio':>8} {'fin':>8}  {'conf':>4} {'tempo':>6} {'pitch':>6}  {'modo':<7} track")
     for d in dets:
@@ -122,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ing = sub.add_parser("ingest", help="indexa una carpeta de masters")
     ing.add_argument("carpeta")
+    ing.add_argument("--fondo", help="carpeta de tracks ajenos: sólo enseñan qué es percusión común")
     ing.add_argument("--index", default=str(DEFAULT_INDEX))
     ing.set_defaults(fn=cmd_ingest)
 
