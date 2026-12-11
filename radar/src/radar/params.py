@@ -1,0 +1,77 @@
+"""Parámetros del algoritmo, todos en un solo lugar.
+
+Cada combinación tiene un `algo_version`: si cambia algo que afecta a los
+hashes, sube la versión y los tracks se reindexan sin tocar las detecciones
+viejas (que guardan la versión con que se hicieron). COMO-FUNCIONA.md explica
+de dónde sale cada valor.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Params:
+    algo_version: str = "v1.0"
+
+    # --- Señal ---
+    sample_rate: int = 8000  # banda útil hasta 4 kHz: medios, donde están los leads
+    n_fft: int = 1024  # 128 ms: resolución de 7,8 Hz
+    hop: int = 256  # 32 ms -> 31,25 cuadros por segundo
+
+    # --- Eje de frecuencia logarítmico ---
+    f_min: float = 150.0  # bajo esto: kick y rumble, iguales entre tracks
+    f_max: float = 3800.0
+    bands_per_octave: int = 36  # 1/3 de semitono por banda
+
+    # --- Picos ---
+    whiten_seconds: float = 3.0  # media móvil por banda: anula EQ y filtros lentos
+    peak_half_bands: int = 6  # vecindario del máximo local (±2 semitonos)
+    peak_half_frames: int = 6  # ±190 ms
+    peak_min_db: float = 3.0  # el pico debe sobresalir de la media de su banda
+    floor_db: float = 60.0  # descarta lo que esté 60 dB bajo el máximo del bloque
+    peaks_per_second: int = 20
+
+    # --- Hashes de pares ---
+    fanout: int = 8
+    dt_min: int = 2  # cuadros
+    dt_max: int = 40  # 1,28 s
+    df_max: int = 36  # ±1 octava, en bandas
+
+    # --- Streaming ---
+    block_seconds: float = 30.0
+    block_pad_seconds: float = 2.0
+
+    # --- Stop list ---
+    # Un hash presente en muchos tracks distintos es contenido compartido (el
+    # mismo kick, el mismo clap de un sample pack) y no identifica a nadie.
+    stop_min_tracks: int = 3
+    stop_track_fraction: float = 0.05
+
+    # --- Búsqueda ---
+    max_hits_per_hash: int = 200  # techo de filas por hash en una búsqueda
+    window_seconds: float = 10.0
+    offset_bin_frames: int = 4  # 128 ms
+    tempo_min: float = 0.90
+    tempo_max: float = 1.10
+    tempo_step: float = 0.01
+    pitch_max_bands: int = 6  # ±2 semitonos
+
+    # --- Decisión ---
+    window_min_score: int = 12  # coincidencias alineadas mínimas por ventana
+    # ...y además N veces el "piso de ruido" de esa ventana: la mediana del
+    # puntaje de todos los tracks del catálogo en el mismo momento del set.
+    window_min_ratio: float = 4.0
+    segment_min_windows: int = 3  # ~30 s
+    segment_max_gap: int = 2  # ventanas vacías toleradas dentro de un segmento
+    segment_min_score: int = 60  # suma de coincidencias del segmento
+
+    @property
+    def frames_per_second(self) -> float:
+        return self.sample_rate / self.hop
+
+    def frame_to_seconds(self, frames):
+        """Centro temporal de un cuadro, en segundos."""
+        return (frames * self.hop + self.n_fft / 2) / self.sample_rate
+
+
+DEFAULT = Params()

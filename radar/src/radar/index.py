@@ -1,0 +1,149 @@
+"""Índice de fingerprints en memoria.
+
+Tres arreglos paralelos ordenados por hash: (hash, track, tiempo). Buscar un
+hash es una búsqueda binaria (`np.searchsorted`): O(log n) por consulta, sin
+base de datos. Con 60 tracks son ~3,7 millones de filas, unos 45 MB.
+
+En disco cada track es un `.npz` (hash + tiempo) y `tracks.json` guarda los
+metadatos. Es el mismo formato que en la Fase 3 vivirá en el bucket.
+"""
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+
+from .hashing import Hashes, pair_hashes
+from .params import Params
+from .spectrum import Peaks, n_bands, peaks_from_signal
+
+
+@dataclass(frozen=True)
+class TrackInfo:
+    track_id: int
+    title: str
+    artist: str = ""
+    duration_s: float = 0.0
+    n_hashes: int = 0
+    algo_version: str = ""
+    source: str = ""
+
+
+class Matches(NamedTuple):
+    query: np.ndarray  # índice del hash de consulta
+    track: np.ndarray  # int32
+    t_ref: np.ndarray  # float32, cuadros dentro del track
+
+
+def fingerprint_peaks(peaks: Peaks, p: Params) -> Hashes:
+    return pair_hashes(peaks.t, peaks.f, p, max_band=n_bands(p) - 1)
+
+
+def fingerprint_signal(x: np.ndarray, p: Params) -> Hashes:
+    return fingerprint_peaks(peaks_from_signal(x, p), p)
+
+
+class Index:
+    def __init__(self, p: Params) -> None:
+        self.p = p
+        self.tracks: dict[int, TrackInfo] = {}
+        self._parts: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        self._background: list[np.ndarray] = []
+        self._built = False
+
+    # --- Construcción ---
+    def add(self, info: TrackInfo, hashes: np.ndarray, times: np.ndarray) -> None:
+        self.tracks[info.track_id] = info
+        self._parts[info.track_id] = (hashes.astype(np.uint32), times.astype(np.float32))
+        self._built = False
+
+    def add_background(self, hashes: np.ndarray) -> None:
+        """Track que NO es del catálogo: solo cuenta para la stop list.
+
+        Sirve para enseñarle al índice qué suena "a cualquier Hard Techno"
+        (kicks, claps, hats de sample packs) sin buscarlo nunca.
+        """
+        self._background.append(np.unique(hashes.astype(np.uint32)))
+        self._built = False
+
+    def stop_list(self) -> np.ndarray:
+        """Hashes presentes en demasiados tracks distintos (catálogo + fondo)."""
+        sets = [np.unique(h) for h, _ in self._parts.values()] + self._background
+        if not sets:
+            return np.zeros(0, np.uint32)
+        uniq, df = np.unique(np.concatenate(sets), return_counts=True)
+        limit = max(self.p.stop_min_tracks, int(np.ceil(self.p.stop_track_fraction * len(sets))))
+        return uniq[df >= limit]
+
+    def _build(self) -> None:
+        ids = sorted(self._parts)
+        hs = [self._parts[i][0] for i in ids]
+        ts = [self._parts[i][1] for i in ids]
+        tr = [np.full(len(self._parts[i][0]), i, np.int32) for i in ids]
+        h = np.concatenate(hs) if hs else np.zeros(0, np.uint32)
+        keep = ~np.isin(h, self.stop_list())
+        order = np.argsort(h[keep], kind="stable")
+        self.hash = h[keep][order]
+        self.track = (np.concatenate(tr) if tr else np.zeros(0, np.int32))[keep][order]
+        self.time = (np.concatenate(ts) if ts else np.zeros(0, np.float32))[keep][order]
+        self._built = True
+
+    def __len__(self) -> int:
+        return sum(len(h) for h, _ in self._parts.values())
+
+    # --- Búsqueda ---
+    def lookup(self, query: np.ndarray) -> Matches:
+        """Todas las filas del índice cuyo hash coincide con cada consulta.
+
+        Los hashes con más de `max_hits_per_hash` filas se ignoran: un hash que
+        está en todos lados (el par de picos de un kick distorsionado que
+        comparten mil tracks) no ayuda a distinguir y solo agrega ruido.
+        """
+        if not self._built:
+            self._build()
+        lo = np.searchsorted(self.hash, query, side="left")
+        hi = np.searchsorted(self.hash, query, side="right")
+        counts = hi - lo
+        counts[counts > self.p.max_hits_per_hash] = 0
+        total = int(counts.sum())
+        q_idx = np.repeat(np.arange(len(query)), counts)
+        starts = np.repeat(lo - (np.cumsum(counts) - counts), counts)
+        ref = np.arange(total) + starts
+        return Matches(q_idx, self.track[ref], self.time[ref])
+
+    # --- Disco ---
+    def save(self, folder: str | Path) -> None:
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        for tid, (h, t) in self._parts.items():
+            np.savez(folder / f"{tid}.npz", hash=h, time=t)
+        if self._background:
+            sizes = np.array([len(b) for b in self._background])
+            np.savez(folder / "background.npz", hash=np.concatenate(self._background), sizes=sizes)
+        meta = {
+            "algo_version": self.p.algo_version,
+            "tracks": [asdict(info) for info in self.tracks.values()],
+        }
+        (folder / "tracks.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
+
+    @classmethod
+    def load(cls, folder: str | Path, p: Params) -> "Index":
+        folder = Path(folder)
+        meta = json.loads((folder / "tracks.json").read_text("utf-8"))
+        if meta.get("algo_version") != p.algo_version:
+            raise ValueError(
+                f"El índice en {folder} es {meta.get('algo_version')} y el motor es "
+                f"{p.algo_version}: hay que reindexar."
+            )
+        index = cls(p)
+        for raw in meta["tracks"]:
+            info = TrackInfo(**raw)
+            with np.load(folder / f"{info.track_id}.npz") as data:
+                index.add(info, data["hash"], data["time"])
+        if (folder / "background.npz").exists():
+            with np.load(folder / "background.npz") as data:
+                for part in np.split(data["hash"], np.cumsum(data["sizes"])[:-1]):
+                    index.add_background(part)
+        return index
