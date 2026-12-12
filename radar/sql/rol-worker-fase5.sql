@@ -10,4 +10,4 @@ GRANT UPDATE (audio_key, audio_deleted_at) ON radar_sets TO radar_worker;
 GRANT UPDATE (clip_key, updated_at) ON radar_detections TO radar_worker;
 DROP POLICY IF EXISTS worker_anota_clip ON radar_detections;
 CREATE POLICY worker_anota_clip ON radar_detections FOR UPDATE TO radar_worker
-  USING (clip_key IS NULL) WITH CHECK (clip_key IS NOT NULL);
+  USING (clip_key IS NULL) WITH CHECK (clip_key = 'clips/' || set_id || '/' || id || '.mp3');

@@ -183,6 +183,8 @@ export const detalleSet = async (id) => {
 export const audioDelSet = async (id) => {
   const set = await buscar(RadarSet, id, 'Set')
   if (!set.audio_key) throw fallo(404, 'Este set no tiene audio guardado')
+  // El worker puede escribir audio_key (para borrarlo): sólo se firma una clave de este set.
+  if (!set.audio_key.startsWith(`sets/${set.id}/`)) throw fallo(404, 'El audio de este set no es válido')
   return { url: await firmarDescarga(set.audio_key) }
 }
 

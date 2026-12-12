@@ -39,4 +39,4 @@ CREATE POLICY worker_borra_pendientes ON radar_detections FOR DELETE TO radar_wo
 -- tiene, ni tocar otra columna (el GRANT es sólo de clip_key y updated_at).
 GRANT UPDATE (clip_key, updated_at) ON radar_detections TO radar_worker;
 CREATE POLICY worker_anota_clip ON radar_detections FOR UPDATE TO radar_worker
-  USING (clip_key IS NULL) WITH CHECK (clip_key IS NOT NULL);
+  USING (clip_key IS NULL) WITH CHECK (clip_key = 'clips/' || set_id || '/' || id || '.mp3');

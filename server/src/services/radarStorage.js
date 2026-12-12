@@ -57,7 +57,10 @@ export const firmarSubida = async (key, contentType, size) =>
 
 /** RFC 6266: nombre ASCII de respaldo y el real en UTF-8 (filename*), para tildes y ñ. */
 const comoDescarga = (nombre) => {
-  const ascii = nombre.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '')
+  const limpio = nombre.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '')
+  const extension = /\.\w+$/.exec(nombre)?.[0] ?? ''
+  // Un título en otro alfabeto quedaría como ".mp3": el respaldo necesita un nombre.
+  const ascii = /[A-Za-z0-9]/.test(limpio.slice(0, limpio.length - extension.length)) ? limpio : `descarga${extension}`
   const utf8 = encodeURIComponent(nombre).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
   return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`
 }

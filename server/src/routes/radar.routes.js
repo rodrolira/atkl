@@ -38,7 +38,10 @@ const caro = rateLimit({
   legacyHeaders: false,
   message: { message: 'Demasiadas subidas o escaneos seguidos. Intenta de nuevo en un rato.' },
 })
-router.use(['/tracks/:id/upload', '/sets/:id/upload', '/sets/:id/rescan', '/wake', '/reindex'], caro)
+router.use(
+  ['/tracks/:id/upload', '/sets/:id/upload', '/sets/:id/rescan', '/wake', '/reindex', '/rankings', '/detections.csv'],
+  caro
+)
 
 /** 4xx tal cual, 5xx sin filtrar internals (mensajeSeguro). */
 const responderError = (req, res, error) => {

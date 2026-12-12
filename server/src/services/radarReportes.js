@@ -81,7 +81,7 @@ export const hms = (segundos) => {
 const celda = (valor) => {
   if (valor === null || valor === undefined) return ''
   let texto = String(valor)
-  if (typeof valor === 'string' && /^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`
+  if (typeof valor === 'string' && /^[=+\-@\t\r\n]/.test(texto)) texto = `'${texto}`
   return /[",\r\n]/.test(texto) || texto !== String(valor) ? `"${texto.replace(/"/g, '""')}"` : texto
 }
 
@@ -142,5 +142,10 @@ export const clipDeDeteccion = async (id) => {
   })
   if (!deteccion) throw fallo(404, 'Detección no encontrada')
   if (!deteccion.clip_key) throw fallo(404, 'Esta detección todavía no tiene clip; vuelve a escanear el set')
+  // El worker escribe exactamente esta clave. Cualquier otra (p. ej. la de un
+  // master, si el worker estuviera comprometido) no se firma.
+  if (deteccion.clip_key !== `clips/${deteccion.set_id}/${deteccion.id}.mp3`) {
+    throw fallo(404, 'El clip de esta detección no es válido')
+  }
   return { url: await firmarDescarga(deteccion.clip_key, nombreClip(deteccion)) }
 }

@@ -53,4 +53,8 @@ test('la URL del clip lo baja como archivo con su nombre, tildes incluidas', asy
     `attachment; filename="Vertigo - DJ N - 2m05s.mp3"; filename*=UTF-8''V%C3%A9rtigo%20-%20DJ%20%22%C3%91%22%20-%202m05s.mp3`
   )
   expect(url.searchParams.get('X-Amz-Expires')).toBe('600')
+
+  // Sin un solo carácter latino, el nombre ASCII de respaldo no puede quedar en ".mp3".
+  const cirilico = new URL(await firmarDescarga('clips/3/5.mp3', 'Ритуал.mp3'))
+  expect(cirilico.searchParams.get('response-content-disposition')).toMatch(/^attachment; filename="descarga\.mp3"; filename\*=UTF-8''%D0/)
 })

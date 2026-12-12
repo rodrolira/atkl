@@ -280,6 +280,10 @@ describe('sets', () => {
     RadarSet.findByPk.mockResolvedValueOnce(fila({ id: 3, audio_key: `sets/3/${UUID}.wav` }))
     const res = await request(app).get('/api/radar/sets/3/audio').set('Authorization', auth)
     expect(res.body.url).toBe(`https://bucket.test/sets/3/${UUID}.wav?descarga`)
+
+    // audio_key apuntando fuera del set (el worker puede escribir esa columna): no se firma.
+    RadarSet.findByPk.mockResolvedValueOnce(fila({ id: 3, audio_key: 'tracks/9/master.wav' }))
+    expect((await request(app).get('/api/radar/sets/3/audio').set('Authorization', auth)).status).toBe(404)
   })
 
   test('confirmar un set guarda el tamaño real y encola scan_set', async () => {
@@ -390,13 +394,20 @@ describe('reportes', () => {
     expect((await get('/detections/4/clip')).status).toBe(404)
 
     RadarDetection.findByPk.mockResolvedValueOnce(fila({
-      id: 4, clip_key: 'clips/3/4.mp3', start_s: 125,
+      id: 4, set_id: 3, clip_key: 'clips/3/4.mp3', start_s: 125,
       track: { title: 'Ritual' }, set: { title: 'Cierre', dj: { name: 'Ksenia' } },
     }))
     const res = await get('/detections/4/clip')
     expect(res.status).toBe(200)
     expect(res.body.url).toBe('https://bucket.test/clips/3/4.mp3?descarga')
     expect(storage.firmarDescarga).toHaveBeenCalledWith('clips/3/4.mp3', 'Ritual - Ksenia - 2m05s.mp3')
+  })
+
+  test('una clave de clip que no es la de esa detección no se firma (p. ej. un master)', async () => {
+    storage.firmarDescarga.mockClear()
+    RadarDetection.findByPk.mockResolvedValueOnce(fila({ id: 4, set_id: 3, clip_key: 'tracks/9/master.wav', start_s: 1 }))
+    expect((await get('/detections/4/clip')).status).toBe(404)
+    expect(storage.firmarDescarga).not.toHaveBeenCalled()
   })
 
   test('borrar un set borra también sus clips del bucket', async () => {
