@@ -69,7 +69,11 @@ const GraficoMensual: React.FC<{ serie: PuntoMensual[] }> = ({ serie }) => {
                 key={p.mes}
                 tabIndex={0}
                 role="img"
-                aria-label={t('radar.rankings.barra', { mes: nombreMes(p.mes), n: p.detecciones, sets: p.sets })}
+                aria-label={t('radar.rankings.barra', {
+                  mes: nombreMes(p.mes),
+                  detecciones: t('radar.rankings.nDetecciones', { count: p.detecciones }),
+                  sets: t('radar.rankings.nSets', { count: p.sets }),
+                })}
                 onPointerEnter={() => setActivo(i)}
                 onPointerLeave={() => setActivo(null)}
                 onFocus={() => setActivo(i)}

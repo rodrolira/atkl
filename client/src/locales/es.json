@@ -467,7 +467,7 @@
       "exportando": "Exportando…",
       "nota": "Rankings y gráfico cuentan solo detecciones confirmadas. El CSV trae todas, con su estado. La fecha es la del evento (o la de subida si no tiene).",
       "evolucion": "Detecciones confirmadas por mes",
-      "barra": "{{mes}}: {{n}} detecciones en {{sets}} sets",
+      "barra": "{{mes}}: {{detecciones}} en {{sets}}",
       "nDetecciones_one": "{{count}} detección",
       "nDetecciones_other": "{{count}} detecciones",
       "nSets_one": "{{count}} set",

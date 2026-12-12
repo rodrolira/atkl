@@ -469,7 +469,7 @@
       "exportando": "Exporting…",
       "nota": "Rankings and chart count confirmed detections only. The CSV includes all of them, with their status. The date is the event date (or upload date if missing).",
       "evolucion": "Confirmed detections per month",
-      "barra": "{{mes}}: {{n}} detections in {{sets}} sets",
+      "barra": "{{mes}}: {{detecciones}} in {{sets}}",
       "nDetecciones_one": "{{count}} detection",
       "nDetecciones_other": "{{count}} detections",
       "nSets_one": "{{count}} set",
