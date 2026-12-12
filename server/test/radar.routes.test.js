@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken'
 import { RadarTrack, RadarSet, RadarDetection, RadarJob, RadarDj } from '../src/models/radar.model.js'
 import Release from '../src/models/release.model.js'
 import * as storage from '../src/services/radarStorage.js'
+import sequelize from '../db/sequelize.js'
 
 const modelo = () => ({
   findAll: jest.fn(async () => []),
@@ -28,12 +29,16 @@ jest.mock('../src/models/radar.model.js', () => ({
   RadarJob: modelo(),
 }))
 jest.mock('../src/models/release.model.js', () => ({ __esModule: true, default: { findByPk: jest.fn() } }))
-jest.mock('../db/sequelize.js', () => ({ __esModule: true, default: { transaction: jest.fn(async (fn) => fn('tx')) } }))
+jest.mock('../db/sequelize.js', () => ({
+  __esModule: true,
+  default: { transaction: jest.fn(async (fn) => fn('tx')), query: jest.fn(async () => []) },
+}))
 jest.mock('../src/services/radarStorage.js', () => ({
   __esModule: true,
   SUBIDA_EXPIRA_S: 900,
   firmarSubida: jest.fn(async (key) => `https://bucket.test/${key}?firma`),
   firmarDescarga: jest.fn(async (key) => `https://bucket.test/${key}?descarga`),
+  borrarVarios: jest.fn(async () => {}),
   inspeccionar: jest.fn(),
   borrarSinFallar: jest.fn(async () => {}),
 }))
@@ -80,6 +85,7 @@ describe('candado de admin', () => {
     ['get', '/djs'], ['post', '/djs'], ['get', '/sets'], ['post', '/sets'], ['get', '/sets/1'],
     ['get', '/sets/1/audio'], ['post', '/sets/1/upload'], ['post', '/sets/1/rescan'],
     ['put', '/detections/1'], ['get', '/jobs'], ['post', '/wake'], ['post', '/reindex'],
+    ['get', '/rankings'], ['get', '/detections.csv'], ['get', '/detections/1/clip'],
   ]
 
   test.each(rutas)('%s %s sin token responde 401', async (metodo, ruta) => {
@@ -259,10 +265,12 @@ describe('sets', () => {
 
   test('el detalle no expone la clave del audio', async () => {
     RadarSet.findByPk.mockResolvedValueOnce(fila({ id: 3, title: 'S', audio_key: `sets/3/${UUID}.wav` }))
-    RadarDetection.findAll.mockResolvedValueOnce([{ id: 1, start_s: 10 }])
+    RadarDetection.findAll.mockResolvedValueOnce([fila({ id: 1, start_s: 10, clip_key: 'clips/3/1.mp3' })])
     const res = await request(app).get('/api/radar/sets/3').set('Authorization', auth)
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ id: 3, title: 'S', tiene_audio: true, detecciones: [{ id: 1, start_s: 10 }] })
+    expect(res.body).toEqual({
+      id: 3, title: 'S', tiene_audio: true, detecciones: [{ id: 1, start_s: 10, tiene_clip: true }],
+    })
   })
 
   test('el audio se entrega como URL firmada y 404 si no hay', async () => {
@@ -327,5 +335,86 @@ describe('cola', () => {
     const res = await request(app).post('/api/radar/wake').set('Authorization', auth)
     expect(res.status).toBe(202)
     expect(res.body).toEqual({ despierto: false })
+  })
+})
+
+describe('reportes', () => {
+  const get = (ruta) => request(app).get(`/api/radar${ruta}`).set('Authorization', auth)
+
+  test('rankings: solo confirmadas, con el filtro de fechas como replacements', async () => {
+    sequelize.query
+      .mockResolvedValueOnce([{ id: 2, title: 'Ritual', sets: 3, djs: 2, detecciones: 4 }])
+      .mockResolvedValueOnce([{ id: 5, name: 'Ksenia', sets: 2, tracks: 3, detecciones: 4 }])
+      .mockResolvedValueOnce([{ mes: '2026-11', detecciones: 4, sets: 2 }])
+    const res = await get('/rankings?desde=2026-01-01&hasta=2026-12-31')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      tracks: [{ id: 2, title: 'Ritual', sets: 3, djs: 2, detecciones: 4 }],
+      djs: [{ id: 5, name: 'Ksenia', sets: 2, tracks: 3, detecciones: 4 }],
+      evolucion: [{ mes: '2026-11', detecciones: 4, sets: 2 }],
+    })
+    for (const [sql, opciones] of sequelize.query.mock.calls) {
+      expect(sql).toContain("review_status = 'confirmada'")
+      expect(opciones.replacements).toEqual({ desde: '2026-01-01', hasta: '2026-12-31' })
+    }
+  })
+
+  test.each(['?desde=ayer', '?hasta=2026-13-45', '?desde=2026-12-01&hasta=2026-01-01'])(
+    'rankings con fechas inválidas (%s) responde 400',
+    async (q) => {
+      expect((await get(`/rankings${q}`)).status).toBe(400)
+      expect(sequelize.query).not.toHaveBeenCalled()
+    }
+  )
+
+  test('CSV con BOM, escapado y sin fórmulas ejecutables', async () => {
+    sequelize.query.mockResolvedValueOnce([{
+      id: 9, review_status: 'confirmada', set: 'Cierre, "sala" sur', dj: '=HYPERLINK("http://x")', country: 'CL',
+      event: null, fecha: '2026-11-28', track: 'Ritual', artist: 'Ksenia', isrc: null,
+      start_s: 3725.4, end_s: 3800, confidence: 0.94, source_url: null,
+    }])
+    const res = await get('/detections.csv')
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/^text\/csv/)
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="atkl-radar-detecciones.*\.csv"/)
+    expect(res.text.startsWith('﻿')).toBe(true)
+    const [cabecera, linea] = res.text.replace(/^﻿/, '').trim().split('\r\n')
+    expect(cabecera.split(',')[0]).toBe('deteccion_id')
+    expect(linea).toContain('"Cierre, ""sala"" sur"')
+    expect(linea).toContain(`"'=HYPERLINK(""http://x"")"`)
+    expect(linea).toContain('1:02:05')
+  })
+
+  test('el clip se entrega firmado como descarga con nombre legible, 404 sin clip', async () => {
+    RadarDetection.findByPk.mockResolvedValueOnce(fila({ id: 4, clip_key: null }))
+    expect((await get('/detections/4/clip')).status).toBe(404)
+
+    RadarDetection.findByPk.mockResolvedValueOnce(fila({
+      id: 4, clip_key: 'clips/3/4.mp3', start_s: 125,
+      track: { title: 'Ritual' }, set: { title: 'Cierre', dj: { name: 'Ksenia' } },
+    }))
+    const res = await get('/detections/4/clip')
+    expect(res.status).toBe(200)
+    expect(res.body.url).toBe('https://bucket.test/clips/3/4.mp3?descarga')
+    expect(storage.firmarDescarga).toHaveBeenCalledWith('clips/3/4.mp3', 'Ritual - Ksenia - 2m05s.mp3')
+  })
+
+  test('borrar un set borra también sus clips del bucket', async () => {
+    RadarSet.findByPk.mockResolvedValueOnce(fila({ id: 3, audio_key: null }))
+    RadarDetection.findAll.mockResolvedValueOnce([{ clip_key: 'clips/3/1.mp3' }, { clip_key: null }])
+    const res = await request(app).delete('/api/radar/sets/3').set('Authorization', auth)
+    expect(res.status).toBe(204)
+    expect(storage.borrarVarios).toHaveBeenCalledWith(['clips/3/1.mp3'])
+  })
+
+  test('la revisión no devuelve la clave del clip', async () => {
+    RadarDetection.findByPk.mockResolvedValueOnce(
+      fila({ id: 1, review_status: 'pendiente', clip_key: 'clips/3/1.mp3' })
+    )
+    const res = await request(app).put('/api/radar/detections/1').set('Authorization', auth)
+      .send({ review_status: 'confirmada' })
+    expect(res.status).toBe(200)
+    expect(res.body).not.toHaveProperty('clip_key')
+    expect(res.body.tiene_clip).toBe(true)
   })
 })

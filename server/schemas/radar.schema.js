@@ -78,6 +78,8 @@ const setBase = {
   played_on: vacioANull(texto.regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha en formato AAAA-MM-DD')),
   // Solo referencia escrita a mano: Radar nunca descarga desde esta URL.
   source_url: vacioANull(texto.max(500).refine(esUrl(['https:', 'http:']), 'Tiene que ser un link http(s)://')),
+  // El worker lo aplica recién cuando cada detección tiene su clip de evidencia.
+  delete_audio_after_scan: z.boolean().optional(),
 }
 export const crearSetSchema = z.object(setBase)
 export const actualizarSetSchema = z.object(setBase).partial()
@@ -92,3 +94,17 @@ export const subidaSchema = z.object({
 export const confirmarSubidaSchema = z.object({ key: texto.min(1).max(255) })
 
 export const revisionSchema = z.object({ review_status: z.enum(REVIEW_STATUS) })
+
+/** AAAA-MM-DD que además sea una fecha real (2026-13-45 no pasa). */
+const fecha = texto.regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha en formato AAAA-MM-DD').refine(
+  (v) => {
+    const d = new Date(`${v}T00:00:00Z`)
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v) // 2026-02-30 "existe" para Date
+  },
+  'Fecha inexistente'
+)
+
+/** Filtro de rankings y CSV, desde el query string. */
+export const rangoSchema = z
+  .object({ desde: fecha.optional(), hasta: fecha.optional() })
+  .refine((r) => !r.desde || !r.hasta || r.desde <= r.hasta, '"Desde" no puede ser posterior a "hasta"')

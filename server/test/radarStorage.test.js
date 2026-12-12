@@ -39,3 +39,18 @@ test('la URL de subida firma content-type y content-length y vence en 15 min', a
   expect(url.searchParams.has('x-amz-checksum-crc32')).toBe(false)
   expect(url.searchParams.has('x-amz-sdk-checksum-algorithm')).toBe(false)
 })
+
+test('la URL del clip lo baja como archivo con su nombre, tildes incluidas', async () => {
+  process.env.RADAR_S3_ENDPOINT = 'https://cuenta.r2.cloudflarestorage.com'
+  process.env.RADAR_S3_BUCKET = 'atkl-radar'
+  process.env.RADAR_S3_ACCESS_KEY_ID = 'AKIATEST'
+  process.env.RADAR_S3_SECRET_ACCESS_KEY = 'secreto'
+  const { firmarDescarga } = cargar()
+
+  const url = new URL(await firmarDescarga('clips/3/4.mp3', 'Vértigo - DJ "Ñ" - 2m05s.mp3'))
+
+  expect(url.searchParams.get('response-content-disposition')).toBe(
+    `attachment; filename="Vertigo - DJ N - 2m05s.mp3"; filename*=UTF-8''V%C3%A9rtigo%20-%20DJ%20%22%C3%91%22%20-%202m05s.mp3`
+  )
+  expect(url.searchParams.get('X-Amz-Expires')).toBe('600')
+})

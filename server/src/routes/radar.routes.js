@@ -19,7 +19,9 @@ import {
   subidaSchema,
   confirmarSubidaSchema,
   revisionSchema,
+  rangoSchema,
 } from '../../schemas/radar.schema.js'
+import { rankings, csvDetecciones, clipDeDeteccion } from '../services/radarReportes.js'
 
 const router = express.Router()
 router.use(verifyTokenAdmin)
@@ -38,16 +40,20 @@ const caro = rateLimit({
 })
 router.use(['/tracks/:id/upload', '/sets/:id/upload', '/sets/:id/rescan', '/wake', '/reindex'], caro)
 
-/** Envuelve el handler: 4xx tal cual, 5xx sin filtrar internals (mensajeSeguro). */
+/** 4xx tal cual, 5xx sin filtrar internals (mensajeSeguro). */
+const responderError = (req, res, error) => {
+  const codigo = error.status ?? 500
+  if (codigo >= 500) console.error('[radar]', req.method, req.originalUrl, error)
+  res.status(codigo).json({ message: mensajeSeguro(error), errores: error.errores })
+}
+
 const manejar = (fn, status = 200) => async (req, res) => {
   try {
     const datos = await fn(req, Number(req.params.id))
     if (datos === undefined) return res.status(204).end()
     res.status(status).json(datos)
   } catch (error) {
-    const codigo = error.status ?? 500
-    if (codigo >= 500) console.error('[radar]', req.method, req.originalUrl, error)
-    res.status(codigo).json({ message: mensajeSeguro(error), errores: error.errores })
+    responderError(req, res, error)
   }
 }
 
@@ -80,6 +86,21 @@ router.post('/sets/:id/rescan', id, manejar((req, n) => radar.reescanearSet(n), 
 
 // Revisión: PUT porque CORS de la app no permite PATCH.
 router.put('/detections/:id', id, manejar((req, n) => radar.revisarDeteccion(n, cuerpo(revisionSchema)(req).review_status, req.adminId)))
+
+router.get('/detections/:id/clip', id, manejar((req, n) => clipDeDeteccion(n)))
+
+// Reportes: rankings (solo confirmadas) y CSV (todas, con su estado).
+const rango = (req) => validar(rangoSchema, req.query ?? {})
+router.get('/rankings', manejar((req) => rankings(rango(req))))
+router.get('/detections.csv', async (req, res) => {
+  try {
+    const csv = await csvDetecciones(rango(req))
+    const hoy = new Date().toISOString().slice(0, 10)
+    res.attachment(`atkl-radar-detecciones-${hoy}.csv`).type('text/csv; charset=utf-8').send(csv)
+  } catch (error) {
+    responderError(req, res, error)
+  }
+})
 
 // Cola
 router.get('/jobs', manejar(() => radar.listarJobs()))

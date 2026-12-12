@@ -55,8 +55,24 @@ export const firmarSubida = async (key, contentType, size) =>
     { expiresIn: SUBIDA_EXPIRA_S, signableHeaders: new Set(['content-type', 'content-length']) }
   )
 
-export const firmarDescarga = async (key) =>
-  getSignedUrl(s3(), new GetObjectCommand({ Bucket: config().bucket, Key: key }), { expiresIn: DESCARGA_EXPIRA_S })
+/** RFC 6266: nombre ASCII de respaldo y el real en UTF-8 (filename*), para tildes y ñ. */
+const comoDescarga = (nombre) => {
+  const ascii = nombre.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '')
+  const utf8 = encodeURIComponent(nombre).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`
+}
+
+/** Con `nombre`, el navegador lo baja como archivo con ese nombre en vez de reproducirlo. */
+export const firmarDescarga = async (key, nombre) =>
+  getSignedUrl(
+    s3(),
+    new GetObjectCommand({
+      Bucket: config().bucket,
+      Key: key,
+      ...(nombre && { ResponseContentDisposition: comoDescarga(nombre) }),
+    }),
+    { expiresIn: DESCARGA_EXPIRA_S }
+  )
 
 /** Tamaño y tipo reales del objeto, o null si no existe. */
 export const inspeccionar = async (key) => {
@@ -80,3 +96,6 @@ export const borrarSinFallar = async (key) => {
     console.error('[radar] no se pudo borrar del bucket', key, error?.name)
   }
 }
+
+/** Los clips de un set: uno por uno, en paralelo (un set tiene decenas, no miles). */
+export const borrarVarios = (keys) => Promise.all(keys.map(borrarSinFallar))

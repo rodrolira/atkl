@@ -6,7 +6,7 @@ import sequelize from '../../db/sequelize.js'
 import Release from '../models/release.model.js'
 import { RadarTrack, RadarDj, RadarSet, RadarDetection, RadarJob } from '../models/radar.model.js'
 import { TIPOS_AUDIO, MAX_BYTES } from '../../schemas/radar.schema.js'
-import { firmarSubida, firmarDescarga, inspeccionar, borrarSinFallar, SUBIDA_EXPIRA_S } from './radarStorage.js'
+import { firmarSubida, firmarDescarga, inspeccionar, borrarSinFallar, borrarVarios, SUBIDA_EXPIRA_S } from './radarStorage.js'
 import { tocarTimbre } from './radarWorker.js'
 
 const ACTIVOS = ['queued', 'running']
@@ -73,6 +73,12 @@ const encolar = async (type, payload, actualizar) => {
 const sinClaves = (fila) => {
   const { master_key, audio_key, ...resto } = fila.toJSON()
   return resto
+}
+
+/** El panel sabe si hay clip; lo pide a /detections/:id/clip. */
+const deteccionPublica = (fila) => {
+  const { clip_key, ...resto } = fila.toJSON()
+  return { ...resto, tiene_clip: Boolean(clip_key) }
 }
 
 // --- Catálogo -----------------------------------------------------------------
@@ -155,8 +161,10 @@ export const borrarSet = async (id) => {
   const set = await buscar(RadarSet, id, 'Set')
   await sinJobActivo('scan_set', 'set_id', id)
   const key = set.audio_key
+  const clips = await RadarDetection.findAll({ where: { set_id: id }, attributes: ['clip_key'] })
   await set.destroy() // las detecciones caen en cascada
   await borrarSinFallar(key)
+  await borrarVarios(clips.map((d) => d.clip_key).filter(Boolean))
 }
 
 export const detalleSet = async (id) => {
@@ -169,7 +177,7 @@ export const detalleSet = async (id) => {
     order: [['start_s', 'ASC']],
   })
   // El reproductor no usa la clave: pide una URL firmada a /sets/:id/audio.
-  return { ...sinClaves(set), tiene_audio: Boolean(set.audio_key), detecciones }
+  return { ...sinClaves(set), tiene_audio: Boolean(set.audio_key), detecciones: detecciones.map(deteccionPublica) }
 }
 
 export const audioDelSet = async (id) => {
@@ -209,11 +217,12 @@ export const reescanearSet = async (id) => {
 export const revisarDeteccion = async (id, review_status, adminId) => {
   const deteccion = await buscar(RadarDetection, id, 'Detección')
   const pendiente = review_status === 'pendiente'
-  return deteccion.update({
+  await deteccion.update({
     review_status,
     reviewed_by: pendiente ? null : adminId,
     reviewed_at: pendiente ? null : new Date(),
   })
+  return deteccionPublica(deteccion)
 }
 
 // --- Jobs ---------------------------------------------------------------------
