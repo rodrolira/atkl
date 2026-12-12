@@ -15,6 +15,7 @@ import demoFormRoutes from './src/routes/demo-form.routes.js'
 import rolesRouter from './src/routes/roles.routes.js'
 import discographyRoutes from './src/routes/discography.routes.js'
 import teamRoutes from './src/routes/team.routes.js'
+import radarRoutes from './src/routes/radar.routes.js'
 
 loadEnv()
 
@@ -141,6 +142,8 @@ app.use('/api', genreRoutes)
 app.use('/api', rolesRouter)
 app.use('/api', discographyRoutes)
 app.use('/api', teamRoutes)
+// Radar va en su propio prefijo: su router exige admin para todo lo que monta.
+app.use('/api/radar', radarRoutes)
 
 app.get('/', (req, res) => {
   res.send('Home Page')

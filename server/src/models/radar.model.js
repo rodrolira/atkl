@@ -21,7 +21,8 @@ const estado = (valores, porDefecto) => ({
 })
 
 export const TRACK_STATUS = ['pending', 'indexing', 'indexed', 'failed']
-export const SET_STATUS = ['uploaded', 'queued', 'scanning', 'done', 'failed']
+// draft: creado en el panel, todavía sin audio.
+export const SET_STATUS = ['draft', 'uploaded', 'queued', 'scanning', 'done', 'failed']
 export const REVIEW_STATUS = ['pendiente', 'confirmada', 'descartada']
 export const JOB_TYPES = ['index_track', 'scan_set', 'reindex_all']
 export const JOB_STATUS = ['queued', 'running', 'done', 'failed']
