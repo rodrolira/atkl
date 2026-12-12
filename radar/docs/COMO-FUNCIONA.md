@@ -484,3 +484,8 @@ evidencia de la Fase 5: borrar antes dejaría las detecciones sin prueba.
 
 Las rutas `/api/radar/*`, la subida directa al bucket con URL firmada y el
 panel de revisión están explicados en [PANEL.md](PANEL.md).
+
+## 14. Evidencia, rankings y exportes (Fase 5)
+
+Clips de 30 s, borrado opcional del audio del set, rankings, CSV y ficha de
+prensa: [REPORTES.md](REPORTES.md).
