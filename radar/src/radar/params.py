@@ -95,3 +95,6 @@ DEFAULT = Params()
 # track que suena), pero las mezclas de dos tracks dan ráfagas de hasta 48.
 # Umbral calibrado con los masters reales: 35 da 0 FP sin perder recall.
 V2 = Params(algo="v2", algo_version="v2.1", window_min_score=35)
+
+# Lo que usa el worker en producción (decisión de la Fase 2: v2 por defecto).
+CURRENT = V2

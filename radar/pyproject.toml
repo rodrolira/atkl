@@ -9,13 +9,19 @@ dependencies = [
   "soundfile>=0.12",
   "mutagen>=1.47",
   "psutil>=6.0",
+  "psycopg[binary]>=3.2",
+  "boto3>=1.35",
 ]
 
 [project.scripts]
 radar = "radar.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "matplotlib>=3.9"]
+dev = [
+    "pytest>=8.3",
+    "matplotlib>=3.9",
+    "moto[server]>=5.0",
+]
 
 [build-system]
 requires = ["hatchling"]

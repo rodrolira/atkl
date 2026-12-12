@@ -139,8 +139,7 @@ class Index:
             cols = {"hash": h, "time": t} | ({} if e is None else {"extra": e})
             np.savez(folder / f"{tid}.npz", **cols)
         if self._background:
-            sizes = np.array([len(b) for b in self._background])
-            np.savez(folder / "background.npz", hash=np.concatenate(self._background), sizes=sizes)
+            save_background_npz(folder / "background.npz", self._background)
         meta = {
             "algo_version": self.p.algo_version,
             "tracks": [asdict(info) for info in self.tracks.values()],
@@ -160,13 +159,32 @@ class Index:
         index = cls(p)
         for raw in meta["tracks"]:
             info = TrackInfo(**raw)
-            with np.load(folder / f"{info.track_id}.npz") as data:
-                index.add(info, data["hash"], data["time"],
-                          data["extra"] if "extra" in data.files else None)
+            index.add_npz(info, folder / f"{info.track_id}.npz")
         if (folder / "background.npz").exists():
-            with np.load(folder / "background.npz") as data:
-                parts = np.split(data["hash"], np.cumsum(data["sizes"])[:-1])
-            sources = meta.get("background_sources") or [""] * len(parts)
-            for part, source in zip(parts, sources):
-                index.add_background(part, source)
+            index.add_background_npz(folder / "background.npz", meta.get("background_sources"))
         return index
+
+    # --- Un archivo por vez (lo usa el worker al bajar del bucket) ---
+    def add_npz(self, info: TrackInfo, path: str | Path) -> None:
+        with np.load(path) as data:
+            self.add(info, data["hash"], data["time"], data["extra"] if "extra" in data.files else None)
+
+    def add_background_npz(self, path: str | Path, sources: list[str] | None = None) -> None:
+        with np.load(path) as data:
+            parts = np.split(data["hash"], np.cumsum(data["sizes"])[:-1])
+        for part, source in zip(parts, sources or [""] * len(parts)):
+            self.add_background(part, source)
+
+
+def save_track_npz(path: str | Path, hashes: Hashes) -> None:
+    """El mismo formato que `Index.save` escribe por track."""
+    cols = {"hash": hashes.hash.astype(np.uint32), "time": hashes.t_anchor.astype(np.float32)}
+    if hashes.extra is not None:
+        cols["extra"] = hashes.extra.astype(np.uint32)
+    np.savez(path, **cols)
+
+
+def save_background_npz(path: str | Path, parts: list[np.ndarray]) -> None:
+    """Hashes únicos de cada track ajeno, concatenados, con el largo de cada uno."""
+    uniq = [np.unique(np.asarray(h, np.uint32)) for h in parts]
+    np.savez(path, hash=np.concatenate(uniq), sizes=np.array([len(u) for u in uniq]))

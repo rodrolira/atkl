@@ -2,9 +2,9 @@
 
     uv run radar ingest <carpeta> [--fondo <carpeta>] [--index data/index]
     uv run radar scan <archivo> [--index data/index] [--json salida.json]
-    uv run radar eval [--rapido] [--solo linea,sala] [--reales <carpeta>]
-
-`worker` llega en la Fase 3 (necesita la base de datos y el bucket).
+    uv run radar eval [--rapido] [--solo linea,sala] [--reales <carpeta>] [--algo v1|v2]
+    uv run radar worker                       (producción: necesita RADAR_* en el entorno)
+    uv run radar fondo-subir <carpeta>        (hashes de tracks ajenos al bucket)
 """
 
 import os
@@ -61,7 +61,7 @@ def _audio_files(folder: Path, known: set[str], p):
             print(f"  ! {f.name}: {e}", file=sys.stderr)
 
 
-def _params(index_dir: Path, algo: str = "v1"):
+def _params(index_dir: Path, algo: str = "v2"):
     """Los parámetros del índice si ya existe (su versión manda), si no los de `algo`."""
     from .params import DEFAULT, V2
 
@@ -150,6 +150,46 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_worker(args: argparse.Namespace) -> int:
+    from .worker import serve
+
+    serve()
+    return 0
+
+
+def cmd_fondo_subir(args: argparse.Namespace) -> int:
+    """Stop list de producción: los tracks ajenos se procesan acá y sólo viajan sus hashes."""
+    import tempfile
+
+    from .index import save_background_npz
+    from .params import CURRENT as p
+    from .storage import Storage, StorageError, background_key
+
+    folder = Path(args.carpeta)
+    if not folder.is_dir():
+        print(f"No existe la carpeta {folder}", file=sys.stderr)
+        return 1
+    try:
+        store = Storage.from_env()
+    except StorageError as e:
+        print(e, file=sys.stderr)
+        return 1
+    parts = []
+    for f, _, h in _audio_files(folder, set(), p):
+        parts.append(h.hash)
+        print(f"  + {f.name}")
+    if not parts:
+        print("No encontré audio en la carpeta.", file=sys.stderr)
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "background.npz"
+        save_background_npz(path, parts)
+        store.upload(path, background_key(p.algo_version))
+    print(f"{len(parts)} tracks de fondo en {background_key(p.algo_version)}. "
+          "El worker los toma al recargar el índice.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="radar", description="ATKL Radar")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -157,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     ing = sub.add_parser("ingest", help="indexa una carpeta de masters")
     ing.add_argument("carpeta")
     ing.add_argument("--fondo", help="carpeta de tracks ajenos: sólo enseñan qué es percusión común")
-    ing.add_argument("--algo", choices=["v1", "v2"], default="v1", help="sólo para un índice nuevo")
+    ing.add_argument("--algo", choices=["v1", "v2"], default="v2", help="sólo para un índice nuevo")
     ing.add_argument("--index", default=str(DEFAULT_INDEX))
     ing.set_defaults(fn=cmd_ingest)
 
@@ -172,8 +212,15 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--solo", help="condiciones separadas por coma")
     ev.add_argument("--semilla", type=int, default=1)
     ev.add_argument("--reales", help="carpeta con catalogo/ y senuelos/ (masters reales, locales)")
-    ev.add_argument("--algo", choices=["v1", "v2"], default="v1")
+    ev.add_argument("--algo", choices=["v1", "v2"], default="v2")
     ev.set_defaults(fn=cmd_eval)
+
+    wk = sub.add_parser("worker", help="procesa la cola de radar_jobs (despierta con POST /wake)")
+    wk.set_defaults(fn=cmd_worker)
+
+    fs = sub.add_parser("fondo-subir", help="sube al bucket los hashes de tracks ajenos (el audio no sale)")
+    fs.add_argument("carpeta")
+    fs.set_defaults(fn=cmd_fondo_subir)
 
     args = parser.parse_args(argv)
     return args.fn(args)
