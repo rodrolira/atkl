@@ -80,7 +80,8 @@
     "delete_role": "Delete Role",
     "no_roles": "No roles yet. Add the first one.",
     "confirm_delete_role": "Delete the role \"{{label}}\"? It will be removed from every artist that has it assigned.",
-    "team": "Team"
+    "team": "Team",
+    "radar": "Radar"
   },
   "languageMenu": {
     "english": "EN",
@@ -334,5 +335,102 @@
       "delete": "The member could not be deleted. Please try again."
     },
     "artistProfile": "View artist profile"
+  },
+  "radar": {
+    "intro": "Upload the label masters and DJ sets: Radar listens to each set and marks where a catalog track plays. Every detection is reviewed by hand before it counts.",
+    "cargando": "Loading…",
+    "tabs": {
+      "sets": "Sets",
+      "catalogo": "Catalog"
+    },
+    "campos": {
+      "titulo": "Title",
+      "artista": "Artist",
+      "release": "Release",
+      "sinRelease": "No release",
+      "track": "Track",
+      "duracion": "Length",
+      "estado": "Status"
+    },
+    "estado": {
+      "track": {
+        "pending": "Pending",
+        "indexing": "Indexing",
+        "indexed": "Indexed",
+        "failed": "Failed"
+      },
+      "set": {
+        "draft": "No audio",
+        "uploaded": "Uploaded",
+        "queued": "Queued",
+        "scanning": "Scanning",
+        "done": "Done",
+        "failed": "Failed"
+      }
+    },
+    "revision": {
+      "pendiente": "Pending",
+      "confirmada": "Confirmed",
+      "descartada": "Dismissed"
+    },
+    "catalogo": {
+      "nuevo": "New track",
+      "agregar": "Add track",
+      "vacio": "No tracks yet. Add one and upload its master.",
+      "subirMaster": "Upload master",
+      "reemplazar": "Replace master",
+      "borrar": "Delete {{titulo}}",
+      "confirmarBorrar": "Delete \"{{titulo}}\" and its fingerprint? This cannot be undone."
+    },
+    "sets": {
+      "nuevo": "New set",
+      "agregar": "Create set",
+      "vacio": "No sets yet.",
+      "sinDj": "No DJ",
+      "djNuevo": "+ New DJ…",
+      "nombreDj": "DJ name",
+      "pais": "Country (ISO)",
+      "evento": "Event",
+      "fecha": "Date",
+      "fuente": "Reference link",
+      "fuenteNota": "The link is reference only: Radar does not download audio from SoundCloud, YouTube or Mixcloud. Upload the file the DJ or event sent you.",
+      "subirAudio": "Upload audio",
+      "ver": "View detections",
+      "volver": "Back to sets",
+      "reescanear": "Rescan",
+      "borrar": "Delete {{titulo}}",
+      "confirmarBorrar": "Delete \"{{titulo}}\", its audio and its detections?"
+    },
+    "detalle": {
+      "linea": "Timeline · {{n}} detections",
+      "leyenda": "Status legend",
+      "tabla": "Set detections",
+      "tramo": "{{track}}, from {{desde}} to {{hasta}}, {{estado}}. Listen from the start",
+      "tiempo": "Time",
+      "confianza": "Confidence",
+      "tempo": "Tempo",
+      "escuchar": "Listen",
+      "confirmar": "Confirm",
+      "descartar": "Dismiss",
+      "deshacer": "Back to pending",
+      "vacio": "Radar found no catalog tracks in this set.",
+      "escaneando": "Scanning the set…"
+    },
+    "cola": {
+      "index_track": "Indexing track #{{id}}",
+      "scan_set": "Scanning set #{{id}}",
+      "reindex_all": "Reindexing the catalog",
+      "enCola": "queued"
+    },
+    "subida": {
+      "subiendo": "Uploading",
+      "formato": "Unsupported format. Use WAV, FLAC, AIFF, MP3, AAC or M4A.",
+      "error": "Could not upload the file."
+    },
+    "errores": {
+      "cargar": "Could not load Radar data.",
+      "guardar": "Could not save.",
+      "borrar": "Could not delete."
+    }
   }
 }

@@ -1,5 +1,5 @@
 // AdminDashboard.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { FiMenu } from 'react-icons/fi';
 import Navbar from '@/components/Navbar/Navbar';
 import Sidebar from '@/components/Admin/Sidebar';
@@ -20,6 +20,8 @@ import Modal from '@/components/Modal/Modal';
 import { Artist } from '@/types/interfaces/Artist';
 import { Release } from '@/types/interfaces/Release';
 
+// Radar se abre poco: va en su propio chunk y no pesa en el resto del panel.
+const RadarPanel = lazy(() => import('@/components/Admin/Radar/RadarPanel'));
 
 const AdminDashboard: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
@@ -190,6 +192,14 @@ const AdminDashboard: React.FC = () => {
         return (
           <ContentSection title={t('admin.team')}>
             <TeamTable />
+          </ContentSection>
+        );
+      case 'radar':
+        return (
+          <ContentSection title={t('admin.radar')}>
+            <Suspense fallback={<p className="text-muted">{t('radar.cargando')}</p>}>
+              <RadarPanel />
+            </Suspense>
           </ContentSection>
         );
       case 'create-release':

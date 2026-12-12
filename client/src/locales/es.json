@@ -82,7 +82,8 @@
     "view_releases": "Ver Lanzamientos",
     "view_labels": "Ver Sello",
     "view_admins": "Ver Administradores",
-    "team": "Equipo"
+    "team": "Equipo",
+    "radar": "Radar"
   },
   "languageMenu": {
     "english": "EN",
@@ -332,5 +333,102 @@
       "delete": "No se pudo eliminar el miembro. Inténtalo de nuevo."
     },
     "artistProfile": "Ver perfil de artista"
+  },
+  "radar": {
+    "intro": "Sube los masters del sello y los sets de DJ: Radar escucha cada set y marca dónde suena un track del catálogo. Cada detección se revisa a mano antes de contar.",
+    "cargando": "Cargando…",
+    "tabs": {
+      "sets": "Sets",
+      "catalogo": "Catálogo"
+    },
+    "campos": {
+      "titulo": "Título",
+      "artista": "Artista",
+      "release": "Lanzamiento",
+      "sinRelease": "Sin lanzamiento",
+      "track": "Track",
+      "duracion": "Duración",
+      "estado": "Estado"
+    },
+    "estado": {
+      "track": {
+        "pending": "Pendiente",
+        "indexing": "Indexando",
+        "indexed": "Indexado",
+        "failed": "Falló"
+      },
+      "set": {
+        "draft": "Sin audio",
+        "uploaded": "Subido",
+        "queued": "En cola",
+        "scanning": "Escaneando",
+        "done": "Listo",
+        "failed": "Falló"
+      }
+    },
+    "revision": {
+      "pendiente": "Pendiente",
+      "confirmada": "Confirmada",
+      "descartada": "Descartada"
+    },
+    "catalogo": {
+      "nuevo": "Nuevo track",
+      "agregar": "Agregar track",
+      "vacio": "Todavía no hay tracks. Agrega uno y sube su master.",
+      "subirMaster": "Subir master",
+      "reemplazar": "Reemplazar master",
+      "borrar": "Borrar {{titulo}}",
+      "confirmarBorrar": "¿Borrar \"{{titulo}}\" y su huella? Esto no se puede deshacer."
+    },
+    "sets": {
+      "nuevo": "Nuevo set",
+      "agregar": "Crear set",
+      "vacio": "Todavía no hay sets.",
+      "sinDj": "Sin DJ",
+      "djNuevo": "+ DJ nuevo…",
+      "nombreDj": "Nombre del DJ",
+      "pais": "País (ISO)",
+      "evento": "Evento",
+      "fecha": "Fecha",
+      "fuente": "Enlace de referencia",
+      "fuenteNota": "El enlace es solo referencia: Radar no descarga audio de SoundCloud, YouTube ni Mixcloud. Sube el archivo que te envió el DJ o el evento.",
+      "subirAudio": "Subir audio",
+      "ver": "Ver detecciones",
+      "volver": "Volver a los sets",
+      "reescanear": "Re-escanear",
+      "borrar": "Borrar {{titulo}}",
+      "confirmarBorrar": "¿Borrar \"{{titulo}}\", su audio y sus detecciones?"
+    },
+    "detalle": {
+      "linea": "Línea de tiempo · {{n}} detecciones",
+      "leyenda": "Leyenda de estados",
+      "tabla": "Detecciones del set",
+      "tramo": "{{track}}, de {{desde}} a {{hasta}}, {{estado}}. Escuchar desde el inicio",
+      "tiempo": "Tiempo",
+      "confianza": "Confianza",
+      "tempo": "Tempo",
+      "escuchar": "Escuchar",
+      "confirmar": "Confirmar",
+      "descartar": "Descartar",
+      "deshacer": "Volver a pendiente",
+      "vacio": "Radar no encontró tracks del catálogo en este set.",
+      "escaneando": "Escaneando el set…"
+    },
+    "cola": {
+      "index_track": "Indexando track #{{id}}",
+      "scan_set": "Escaneando set #{{id}}",
+      "reindex_all": "Re-indexando el catálogo",
+      "enCola": "en cola"
+    },
+    "subida": {
+      "subiendo": "Subiendo",
+      "formato": "Formato no soportado. Usa WAV, FLAC, AIFF, MP3, AAC o M4A.",
+      "error": "No se pudo subir el archivo."
+    },
+    "errores": {
+      "cargar": "No se pudieron cargar los datos de Radar.",
+      "guardar": "No se pudo guardar.",
+      "borrar": "No se pudo borrar."
+    }
   }
 }
