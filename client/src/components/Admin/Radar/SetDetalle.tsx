@@ -94,8 +94,10 @@ const SetDetalle: React.FC<Props> = ({ setId, recarga, onVolver, onEncolado }) =
   const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => f * duracion);
   const ocupado = set.status === 'queued' || set.status === 'scanning';
 
+  const textoVacio = !set.tiene_audio ? 'radar.detalle.sinAudio' : ocupado ? 'radar.detalle.escaneando' : 'radar.detalle.vacio';
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 text-left">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <button type="button" onClick={onVolver} className="min-h-11 text-sm text-muted hover:text-text">
@@ -176,7 +178,7 @@ const SetDetalle: React.FC<Props> = ({ setId, recarga, onVolver, onEncolado }) =
 
       <div className="w-full overflow-x-auto border border-muted/30">
         {set.detecciones.length === 0 ? (
-          <p className="p-4 text-muted">{ocupado ? t('radar.detalle.escaneando') : t('radar.detalle.vacio')}</p>
+          <p className="p-4 text-muted">{t(textoVacio)}</p>
         ) : (
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">{t('radar.detalle.tabla')}</caption>

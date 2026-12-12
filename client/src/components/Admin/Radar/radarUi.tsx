@@ -10,7 +10,8 @@ export const claseCampo =
 export const claseBoton =
   'min-h-11 px-4 font-bold border border-muted/40 text-text hover:bg-surface disabled:opacity-50';
 export const claseBotonPrincipal = 'min-h-11 px-4 font-bold bg-text text-bg hover:opacity-90 disabled:opacity-50';
-export const claseCelda = 'px-3 py-2 align-middle';
+// text-left explícito: el CSS global centra los td.
+export const claseCelda = 'px-3 py-2 text-left align-middle';
 
 /** Estados "vivos" llevan un punto que late; el texto siempre dice el estado. */
 const VIVOS = new Set(['indexing', 'queued', 'scanning', 'pending']);

@@ -412,7 +412,8 @@
       "descartar": "Descartar",
       "deshacer": "Volver a pendiente",
       "vacio": "Radar no encontró tracks del catálogo en este set.",
-      "escaneando": "Escaneando el set…"
+      "escaneando": "Escaneando el set…",
+      "sinAudio": "Sube el audio del set para que Radar lo escuche."
     },
     "cola": {
       "index_track": "Indexando track #{{id}}",

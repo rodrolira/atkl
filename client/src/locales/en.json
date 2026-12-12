@@ -414,7 +414,8 @@
       "descartar": "Dismiss",
       "deshacer": "Back to pending",
       "vacio": "Radar found no catalog tracks in this set.",
-      "escaneando": "Scanning the set…"
+      "escaneando": "Scanning the set…",
+      "sinAudio": "Upload the set audio so Radar can listen to it."
     },
     "cola": {
       "index_track": "Indexing track #{{id}}",
