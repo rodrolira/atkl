@@ -479,3 +479,8 @@ la prueba.
 con URL firmada y el botón que toca el timbre (Fase 4). Borrar el audio del
 set después de escanear (`delete_audio_after_scan`) espera a los clips de
 evidencia de la Fase 5: borrar antes dejaría las detecciones sin prueba.
+
+## 13. La API y el panel (Fase 4)
+
+Las rutas `/api/radar/*`, la subida directa al bucket con URL firmada y el
+panel de revisión están explicados en [PANEL.md](PANEL.md).
