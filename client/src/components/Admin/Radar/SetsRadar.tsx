@@ -24,6 +24,7 @@ const SetsRadar: React.FC<Props> = ({ recarga, onEncolado, onAbrir }) => {
   const [djNuevo, setDjNuevo] = useState({ name: '', country: '' });
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [borrarAudio, setBorrarAudio] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -49,8 +50,9 @@ const SetsRadar: React.FC<Props> = ({ recarga, onEncolado, onAbrir }) => {
     try {
       let djId = form.dj_id && form.dj_id !== NUEVO_DJ ? Number(form.dj_id) : null;
       if (form.dj_id === NUEVO_DJ) djId = (await crearDj({ name: djNuevo.name, country: djNuevo.country })).id;
-      const set = await crearSet({ ...form, dj_id: djId });
+      const set = await crearSet({ ...form, dj_id: djId, delete_audio_after_scan: borrarAudio });
       setForm(VACIO);
+      setBorrarAudio(false);
       setDjNuevo({ name: '', country: '' });
       await cargar();
       onAbrir(set.id);
@@ -116,6 +118,10 @@ const SetsRadar: React.FC<Props> = ({ recarga, onEncolado, onAbrir }) => {
           <input name="source_url" type="url" placeholder="https://" value={form.source_url} onChange={cambiar} className={claseCampo} />
         </label>
         <p className="md:col-span-4 text-xs text-muted">{t('radar.sets.fuenteNota')}</p>
+        <label className="md:col-span-4 flex min-h-11 items-center gap-3 text-sm text-text">
+          <input type="checkbox" checked={borrarAudio} onChange={(e) => setBorrarAudio(e.target.checked)} className="h-5 w-5 accent-accent" />
+          {t('radar.sets.borrarAudio')}
+        </label>
         <div className="md:col-span-2">
           <button type="submit" disabled={guardando} className={`${claseBotonPrincipal} w-full`}>
             {t('radar.sets.agregar')}

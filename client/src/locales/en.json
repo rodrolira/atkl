@@ -341,7 +341,8 @@
     "cargando": "Loading…",
     "tabs": {
       "sets": "Sets",
-      "catalogo": "Catalog"
+      "catalogo": "Catalog",
+      "rankings": "Rankings"
     },
     "campos": {
       "titulo": "Title",
@@ -350,7 +351,8 @@
       "sinRelease": "No release",
       "track": "Track",
       "duracion": "Length",
-      "estado": "Status"
+      "estado": "Status",
+      "dj": "DJ"
     },
     "estado": {
       "track": {
@@ -399,7 +401,8 @@
       "volver": "Back to sets",
       "reescanear": "Rescan",
       "borrar": "Delete {{titulo}}",
-      "confirmarBorrar": "Delete \"{{titulo}}\", its audio and its detections?"
+      "confirmarBorrar": "Delete \"{{titulo}}\", its audio and its detections?",
+      "borrarAudio": "Delete the set audio after scanning (detections and 30 s clips are kept)"
     },
     "detalle": {
       "linea": "Timeline · {{n}} detections",
@@ -415,7 +418,11 @@
       "deshacer": "Back to pending",
       "vacio": "Radar found no catalog tracks in this set.",
       "escaneando": "Scanning the set…",
-      "sinAudio": "Upload the set audio so Radar can listen to it."
+      "sinAudio": "Upload the set audio so Radar can listen to it.",
+      "clip": "Download clip",
+      "ficha": "Copy press sheet",
+      "fichaCopiada": "Copied ✓",
+      "audioBorrado": "This set’s audio was deleted after scanning. Detections and their clips remain; to rescan, upload it again in a new set."
     },
     "cola": {
       "index_track": "Indexing track #{{id}}",
@@ -431,7 +438,54 @@
     "errores": {
       "cargar": "Could not load Radar data.",
       "guardar": "Could not save.",
-      "borrar": "Could not delete."
+      "borrar": "Could not delete.",
+      "exportar": "Could not export the CSV.",
+      "clip": "Could not get the clip.",
+      "copiar": "Could not copy to the clipboard."
+    },
+    "ficha": {
+      "titulo": "ATKL Radar · Detection sheet",
+      "frase": "“{{track}}” by {{artista}} was played in “{{set}}” by {{dj}}, at minute {{minuto}}.",
+      "sinDj": "an unidentified DJ",
+      "trackLinea": "Track: {{track}} — {{artista}}",
+      "isrc": "ISRC: {{isrc}}",
+      "dj": "DJ: {{dj}}",
+      "set": "Set: {{set}}",
+      "evento": "Event: {{evento}}",
+      "fecha": "Date: {{fecha}}",
+      "tramo": "Span: {{inicio}} – {{fin}}",
+      "enlace": "Link: {{enlace}}"
+    },
+    "rankings": {
+      "periodo": "Period",
+      "atajos": {
+        "30d": "Last 30 days",
+        "12m": "Last 12 months",
+        "todo": "All time"
+      },
+      "desde": "From",
+      "hasta": "To",
+      "exportarCsv": "Export CSV",
+      "exportando": "Exporting…",
+      "nota": "Rankings and chart count confirmed detections only. The CSV includes all of them, with their status. The date is the event date (or upload date if missing).",
+      "evolucion": "Confirmed detections per month",
+      "barra": "{{mes}}: {{n}} detections in {{sets}} sets",
+      "nDetecciones_one": "{{count}} detection",
+      "nDetecciones_other": "{{count}} detections",
+      "nSets_one": "{{count}} set",
+      "nSets_other": "{{count}} sets",
+      "verDatos": "View the data as a table",
+      "mes": "Month",
+      "detecciones": "Detections",
+      "sets": "Sets",
+      "djs": "DJs",
+      "tracks": "Most played tracks",
+      "djsTitulo": "DJs who play ATKL the most",
+      "tracksDistintos": "Tracks",
+      "ordenar": "Sort by",
+      "porSets": "Number of sets",
+      "porDjs": "Distinct DJs",
+      "sinDatos": "No confirmed detections in this period yet."
     }
   }
 }

@@ -173,7 +173,7 @@ export const detalleSet = async (id) => {
   })
   const detecciones = await RadarDetection.findAll({
     where: { set_id: id },
-    include: [{ model: RadarTrack, as: 'track', attributes: ['id', 'title', 'artist_credit'] }],
+    include: [{ model: RadarTrack, as: 'track', attributes: ['id', 'title', 'artist_credit', 'isrc'] }],
     order: [['start_s', 'ASC']],
   })
   // El reproductor no usa la clave: pide una URL firmada a /sets/:id/audio.

@@ -2,10 +2,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  audioDelSet, detalleSet, EstadoRevision, RadarDeteccion, RadarSetDetalle, reescanearSet, revisarDeteccion,
+  audioDelSet, detalleSet, EstadoRevision, RadarDeteccion, RadarSetDetalle, reescanearSet, revisarDeteccion, urlClip,
 } from '@/app/api/radar';
 import { mensajeDeError } from '@/utils/errores';
-import { cambioDeTempo, formatoTiempo, porcentaje, tramoEnLinea } from '@/utils/radar';
+import { cambioDeTempo, fichaPrensa, formatoTiempo, porcentaje, tramoEnLinea } from '@/utils/radar';
 import { claseBoton, claseCelda, Estado, SubirAudio } from './radarUi';
 
 /** Cada estado se distingue por forma además de tono: borde punteado, relleno, rayado. */
@@ -77,6 +77,35 @@ const SetDetalle: React.FC<Props> = ({ setId, recarga, onVolver, onEncolado }) =
     }
   };
 
+  /** La URL firmada ya trae Content-Disposition: attachment, así que navegar a ella descarga sin salir del panel. */
+  const descargarClip = async (d: RadarDeteccion) => {
+    try {
+      window.location.assign((await urlClip(d.id)).url);
+    } catch (err) {
+      setError(mensajeDeError(err, t('radar.errores.clip')));
+    }
+  };
+
+  const [copiada, setCopiada] = useState<number | null>(null);
+  const copiarFicha = async (d: RadarDeteccion) => {
+    if (!set) return;
+    const texto = fichaPrensa(
+      {
+        track: d.track?.title ?? `#${d.track_id}`, artista: d.track?.artist_credit ?? '', isrc: d.track?.isrc ?? null,
+        dj: set.dj?.name ?? null, set: set.title, evento: set.event, fecha: set.played_on,
+        inicio_s: d.start_s, fin_s: d.end_s, enlace: set.source_url,
+      },
+      t
+    );
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiada(d.id);
+      window.setTimeout(() => setCopiada((c) => (c === d.id ? null : c)), 2000);
+    } catch {
+      setError(t('radar.errores.copiar'));
+    }
+  };
+
   const reescanear = async () => {
     try {
       await reescanearSet(setId);
@@ -112,7 +141,9 @@ const SetDetalle: React.FC<Props> = ({ setId, recarga, onVolver, onEncolado }) =
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {set.tiene_audio ? (
+          {set.audio_deleted_at ? (
+            <p className="max-w-xs text-sm text-muted">{t('radar.detalle.audioBorrado')}</p>
+          ) : set.tiene_audio ? (
             <button type="button" className={claseBoton} disabled={ocupado} onClick={reescanear}>
               {t('radar.sets.reescanear')}
             </button>
@@ -212,6 +243,18 @@ const SetDetalle: React.FC<Props> = ({ setId, recarga, onVolver, onEncolado }) =
                       <button type="button" className={claseBoton} onClick={() => escuchar(d)}>
                         {t('radar.detalle.escuchar')}
                       </button>
+                    )}
+                    {d.review_status === 'confirmada' && (
+                      <>
+                        {d.tiene_clip && (
+                          <button type="button" className={claseBoton} onClick={() => descargarClip(d)}>
+                            {t('radar.detalle.clip')}
+                          </button>
+                        )}
+                        <button type="button" className={claseBoton} onClick={() => copiarFicha(d)}>
+                          {copiada === d.id ? t('radar.detalle.fichaCopiada') : t('radar.detalle.ficha')}
+                        </button>
+                      </>
                     )}
                     {d.review_status === 'pendiente' ? (
                       <>

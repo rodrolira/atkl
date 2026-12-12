@@ -339,7 +339,8 @@
     "cargando": "Cargando…",
     "tabs": {
       "sets": "Sets",
-      "catalogo": "Catálogo"
+      "catalogo": "Catálogo",
+      "rankings": "Rankings"
     },
     "campos": {
       "titulo": "Título",
@@ -348,7 +349,8 @@
       "sinRelease": "Sin lanzamiento",
       "track": "Track",
       "duracion": "Duración",
-      "estado": "Estado"
+      "estado": "Estado",
+      "dj": "DJ"
     },
     "estado": {
       "track": {
@@ -397,7 +399,8 @@
       "volver": "Volver a los sets",
       "reescanear": "Re-escanear",
       "borrar": "Borrar {{titulo}}",
-      "confirmarBorrar": "¿Borrar \"{{titulo}}\", su audio y sus detecciones?"
+      "confirmarBorrar": "¿Borrar \"{{titulo}}\", su audio y sus detecciones?",
+      "borrarAudio": "Borrar el audio del set después de escanearlo (se conservan detecciones y clips de 30 s)"
     },
     "detalle": {
       "linea": "Línea de tiempo · {{n}} detecciones",
@@ -413,7 +416,11 @@
       "deshacer": "Volver a pendiente",
       "vacio": "Radar no encontró tracks del catálogo en este set.",
       "escaneando": "Escaneando el set…",
-      "sinAudio": "Sube el audio del set para que Radar lo escuche."
+      "sinAudio": "Sube el audio del set para que Radar lo escuche.",
+      "clip": "Descargar clip",
+      "ficha": "Copiar ficha",
+      "fichaCopiada": "Copiada ✓",
+      "audioBorrado": "El audio de este set se borró después del escaneo. Quedan las detecciones y sus clips; para re-escanear hay que subirlo otra vez en un set nuevo."
     },
     "cola": {
       "index_track": "Indexando track #{{id}}",
@@ -429,7 +436,54 @@
     "errores": {
       "cargar": "No se pudieron cargar los datos de Radar.",
       "guardar": "No se pudo guardar.",
-      "borrar": "No se pudo borrar."
+      "borrar": "No se pudo borrar.",
+      "exportar": "No se pudo exportar el CSV.",
+      "clip": "No se pudo obtener el clip.",
+      "copiar": "No se pudo copiar al portapapeles."
+    },
+    "ficha": {
+      "titulo": "ATKL Radar · Ficha de detección",
+      "frase": "«{{track}}» de {{artista}} sonó en «{{set}}» de {{dj}}, en el minuto {{minuto}}.",
+      "sinDj": "DJ sin identificar",
+      "trackLinea": "Track: {{track}} — {{artista}}",
+      "isrc": "ISRC: {{isrc}}",
+      "dj": "DJ: {{dj}}",
+      "set": "Set: {{set}}",
+      "evento": "Evento: {{evento}}",
+      "fecha": "Fecha: {{fecha}}",
+      "tramo": "Tramo: {{inicio}} – {{fin}}",
+      "enlace": "Enlace: {{enlace}}"
+    },
+    "rankings": {
+      "periodo": "Período",
+      "atajos": {
+        "30d": "Últimos 30 días",
+        "12m": "Últimos 12 meses",
+        "todo": "Todo"
+      },
+      "desde": "Desde",
+      "hasta": "Hasta",
+      "exportarCsv": "Exportar CSV",
+      "exportando": "Exportando…",
+      "nota": "Rankings y gráfico cuentan solo detecciones confirmadas. El CSV trae todas, con su estado. La fecha es la del evento (o la de subida si no tiene).",
+      "evolucion": "Detecciones confirmadas por mes",
+      "barra": "{{mes}}: {{n}} detecciones en {{sets}} sets",
+      "nDetecciones_one": "{{count}} detección",
+      "nDetecciones_other": "{{count}} detecciones",
+      "nSets_one": "{{count}} set",
+      "nSets_other": "{{count}} sets",
+      "verDatos": "Ver los datos como tabla",
+      "mes": "Mes",
+      "detecciones": "Detecciones",
+      "sets": "Sets",
+      "djs": "DJs",
+      "tracks": "Tracks más tocados",
+      "djsTitulo": "DJs que más tocan ATKL",
+      "tracksDistintos": "Tracks",
+      "ordenar": "Ordenar por",
+      "porSets": "Cantidad de sets",
+      "porDjs": "DJs distintos",
+      "sinDatos": "Todavía no hay detecciones confirmadas en este período."
     }
   }
 }

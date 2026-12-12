@@ -1,5 +1,57 @@
 import { describe, expect, test } from 'vitest';
-import { cambioDeTempo, formatoTiempo, hayJobsActivos, porcentaje, tipoDeAudio, tramoEnLinea } from '../radar';
+import {
+  cambioDeTempo, fichaPrensa, formatoTiempo, hayJobsActivos, mesesContinuos, porcentaje, ticksLimpios, tipoDeAudio,
+  tramoEnLinea,
+} from '../radar';
+
+describe('mesesContinuos', () => {
+  test('rellena con cero los meses sin detecciones, cruzando el año', () => {
+    expect(
+      mesesContinuos([
+        { mes: '2025-11', detecciones: 2, sets: 1 },
+        { mes: '2026-02', detecciones: 5, sets: 3 },
+      ])
+    ).toEqual([
+      { mes: '2025-11', detecciones: 2, sets: 1 },
+      { mes: '2025-12', detecciones: 0, sets: 0 },
+      { mes: '2026-01', detecciones: 0, sets: 0 },
+      { mes: '2026-02', detecciones: 5, sets: 3 },
+    ]);
+  });
+
+  test('vacío queda vacío', () => expect(mesesContinuos([])).toEqual([]));
+});
+
+describe('ticksLimpios', () => {
+  test.each([
+    [0, [0, 1]],
+    [3, [0, 1, 2, 3]],
+    [7, [0, 2, 4, 6, 8]],
+    [37, [0, 10, 20, 30, 40]],
+    [120, [0, 50, 100, 150]],
+  ])('máximo %s → %j', (max, esperado) => expect(ticksLimpios(max)).toEqual(esperado));
+});
+
+describe('fichaPrensa', () => {
+  const t = (clave: string, o?: Record<string, unknown>) => (o ? `${clave} ${JSON.stringify(o)}` : clave);
+
+  test('arma la frase y las líneas, sin las que no tienen dato', () => {
+    const texto = fichaPrensa(
+      {
+        track: 'Ritual', artista: 'Ksenia', dj: 'DJ Prueba', set: 'Cierre', evento: null,
+        fecha: '2026-11-28', inicio_s: 2832, fin_s: 3010, isrc: null, enlace: 'https://example.com/s',
+      },
+      t
+    );
+    const lineas = texto.split('\n');
+    expect(lineas[0]).toBe('radar.ficha.titulo');
+    expect(lineas[1]).toContain('"minuto":"47:12"');
+    expect(texto).toContain('radar.ficha.tramo {"inicio":"47:12","fin":"50:10"}');
+    expect(texto).toContain('https://example.com/s');
+    expect(texto).not.toContain('radar.ficha.isrc');
+    expect(texto).not.toContain('radar.ficha.evento');
+  });
+});
 
 describe('formatoTiempo', () => {
   test.each([

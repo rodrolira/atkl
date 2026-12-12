@@ -44,13 +44,15 @@ export interface RadarSet {
   duration_s: number | null;
   status: EstadoSet;
   error: string | null;
+  delete_audio_after_scan: boolean;
+  audio_deleted_at: string | null;
   created_at: string;
 }
 
 export interface RadarDeteccion {
   id: number;
   track_id: number;
-  track: { id: number; title: string; artist_credit: string } | null;
+  track: { id: number; title: string; artist_credit: string; isrc: string | null } | null;
   start_s: number;
   end_s: number;
   confidence: number;
@@ -60,6 +62,18 @@ export interface RadarDeteccion {
   n_matches: number;
   review_status: EstadoRevision;
   reviewed_at: string | null;
+  tiene_clip: boolean;
+}
+
+export interface Rango {
+  desde?: string;
+  hasta?: string;
+}
+
+export interface RadarRankings {
+  tracks: Array<{ id: number; title: string; artist_credit: string; sets: number; djs: number; detecciones: number }>;
+  djs: Array<{ id: number; name: string; country: string | null; sets: number; tracks: number; detecciones: number }>;
+  evolucion: Array<{ mes: string; detecciones: number; sets: number }>;
 }
 
 export interface RadarSetDetalle extends RadarSet {
@@ -86,7 +100,9 @@ interface Firma {
 
 export type DatosTrack = Partial<Pick<RadarTrack, 'title' | 'artist_credit' | 'release_id' | 'isrc' | 'bpm' | 'musical_key'>>;
 export type DatosDj = Partial<Omit<RadarDj, 'id'>>;
-export type DatosSet = Partial<Pick<RadarSet, 'title' | 'dj_id' | 'event' | 'played_on' | 'source_url'>>;
+export type DatosSet = Partial<
+  Pick<RadarSet, 'title' | 'dj_id' | 'event' | 'played_on' | 'source_url' | 'delete_audio_after_scan'>
+>;
 
 const datos = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 
@@ -108,6 +124,23 @@ export const revisarDeteccion = (id: number, review_status: EstadoRevision) =>
   datos<RadarDeteccion>(api.put(`/radar/detections/${id}`, { review_status }));
 
 export const listarJobs = () => datos<RadarJob[]>(api.get('/radar/jobs'));
+
+/** Fechas vacías no viajan: el servidor las toma como "sin límite". */
+const sinVacios = (r: Rango) => Object.fromEntries(Object.entries(r).filter(([, v]) => v));
+
+export const obtenerRankings = (rango: Rango) =>
+  datos<RadarRankings>(api.get('/radar/rankings', { params: sinVacios(rango) }));
+export const urlClip = (id: number) => datos<{ url: string }>(api.get(`/radar/detections/${id}/clip`));
+
+/** El CSV viene con JWT (axios), no por un <a href>: se baja como blob y se guarda con un link temporal. */
+export const descargarCsv = async (rango: Rango) => {
+  const r = await api.get<Blob>('/radar/detections.csv', { params: sinVacios(rango), responseType: 'blob' });
+  // El nombre se arma acá: leer Content-Disposition entre orígenes exigiría exponerlo en CORS.
+  const nombre = `atkl-radar-detecciones-${new Date().toISOString().slice(0, 10)}.csv`;
+  const url = URL.createObjectURL(r.data);
+  Object.assign(document.createElement('a'), { href: url, download: nombre }).click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+};
 
 /**
  * Firma → PUT directo al bucket → confirmación. El PUT usa axios "pelado":

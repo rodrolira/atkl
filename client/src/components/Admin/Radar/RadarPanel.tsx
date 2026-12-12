@@ -7,11 +7,12 @@ import { hayJobsActivos } from '@/utils/radar';
 import CatalogoRadar from './CatalogoRadar';
 import SetsRadar from './SetsRadar';
 import SetDetalle from './SetDetalle';
+import RankingsRadar from './RankingsRadar';
 
 /** La cola se consulta cada 5 s solo mientras haya algo pendiente o corriendo. */
 const CONSULTA_MS = 5000;
 
-type Pestana = 'catalogo' | 'sets';
+type Pestana = 'catalogo' | 'sets' | 'rankings';
 
 const ColaRadar: React.FC<{ jobs: RadarJob[] }> = ({ jobs }) => {
   const { t } = useTranslation();
@@ -82,7 +83,7 @@ const RadarPanel: React.FC = () => {
       <p className="max-w-3xl text-muted">{t('radar.intro')}</p>
 
       <div role="tablist" aria-label="Radar" className="flex gap-1 border-b border-muted/30">
-        {(['sets', 'catalogo'] as Pestana[]).map((p) => (
+        {(['sets', 'catalogo', 'rankings'] as Pestana[]).map((p) => (
           <button
             key={p}
             type="button"
@@ -100,6 +101,7 @@ const RadarPanel: React.FC = () => {
 
       <div role="tabpanel">
         {pestana === 'catalogo' && <CatalogoRadar recarga={recarga} onEncolado={alEncolar} />}
+        {pestana === 'rankings' && <RankingsRadar />}
         {pestana === 'sets' && setAbierto === null && (
           <SetsRadar recarga={recarga} onEncolado={alEncolar} onAbrir={setSetAbierto} />
         )}
