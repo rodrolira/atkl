@@ -13,7 +13,8 @@
     "importar:bandcamp": "node scripts/importar-bandcamp.js",
     "start-prod": "NODE_ENV=production node index.js",
     "seed:roles": "node scripts/seed-roles.js",
-    "db:team-columnas": "node scripts/team-columnas.js"
+    "db:team-columnas": "node scripts/team-columnas.js",
+    "db:radar-tablas": "node scripts/radar-tablas.js"
   },
   "keywords": [],
   "author": "",

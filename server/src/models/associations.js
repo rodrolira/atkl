@@ -6,6 +6,8 @@ import Genre from './genre.model.js'
 import Role from './role.model.js'
 import ArtistRoles from './artist_role.model.js'
 import TeamMember from './teammember.model.js'
+// ATKL Radar: define sus tablas y asociaciones al importarse (sync las crea).
+import './radar.model.js'
 
 // Define associations
 
