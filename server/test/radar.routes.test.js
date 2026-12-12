@@ -55,7 +55,10 @@ const fila = (datos) => {
   const f = { ...datos }
   f.update = jest.fn(async (cambios) => Object.assign(f, cambios))
   f.destroy = jest.fn(async () => {})
-  f.toJSON = () => ({ ...datos })
+  f.toJSON = () => {
+    const { update, destroy, toJSON, ...valores } = f
+    return valores
+  }
   return f
 }
 
@@ -124,6 +127,12 @@ describe('catálogo', () => {
     const res = await request(app).put('/api/radar/tracks/1%20OR%201').set('Authorization', auth).send({})
     expect(res.status).toBe(400)
     expect(RadarTrack.findByPk).not.toHaveBeenCalled()
+  })
+
+  test('un id que desborda el INTEGER de Postgres es 400, no 500', async () => {
+    const res = await request(app).get('/api/radar/sets/99999999999').set('Authorization', auth)
+    expect(res.status).toBe(400)
+    expect(RadarSet.findByPk).not.toHaveBeenCalled()
   })
 
   test('un track con detecciones no se borra (409)', async () => {
@@ -200,11 +209,14 @@ describe('subida de master', () => {
 
     expect(res.status).toBe(202)
     expect(res.body.despierto).toBe(true)
+    expect(res.body.track).toMatchObject({ id: 5, status: 'pending' })
+    expect(res.body.track).not.toHaveProperty('master_key') // la estructura del bucket no sale
     expect(track.update).toHaveBeenCalledWith({ master_key: key, status: 'pending', error: null }, { transaction: 'tx' })
     expect(RadarJob.create).toHaveBeenCalledWith({ type: 'index_track', payload: { track_id: 5 } }, { transaction: 'tx' })
     const [url, opciones] = global.fetch.mock.calls[0]
     expect(String(url)).toBe('https://worker.test/wake')
     expect(opciones.headers.Authorization).toBe('Bearer secreto')
+    expect(opciones.redirect).toBe('error')
   })
 
   test('409 si el track ya tiene un index_track en curso', async () => {

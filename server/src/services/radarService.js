@@ -69,6 +69,12 @@ const encolar = async (type, payload, actualizar) => {
   return { job, despierto: await tocarTimbre() }
 }
 
+/** La estructura del bucket no sale de la API: el panel pide URLs firmadas. */
+const sinClaves = (fila) => {
+  const { master_key, audio_key, ...resto } = fila.toJSON()
+  return resto
+}
+
 // --- Catálogo -----------------------------------------------------------------
 
 export const listarTracks = () =>
@@ -86,7 +92,7 @@ export const crearTrack = async (datos) => {
 export const actualizarTrack = async (id, datos) => {
   const track = await buscar(RadarTrack, id, 'Track')
   await existeOFalla(Release, datos.release_id, 'El release elegido no existe')
-  return track.update(datos)
+  return sinClaves(await track.update(datos))
 }
 
 export const borrarTrack = async (id) => {
@@ -115,7 +121,7 @@ export const confirmarMaster = async (id, key) => {
     track.update({ master_key: key, status: 'pending', error: null }, { transaction })
   )
   await borrarSinFallar(anterior) // un master anterior que no llegó a indexarse
-  return { track, ...r }
+  return { track: sinClaves(track), ...r }
 }
 
 // --- DJs ----------------------------------------------------------------------
@@ -142,7 +148,7 @@ export const crearSet = async (datos) => {
 export const actualizarSet = async (id, datos) => {
   const set = await buscar(RadarSet, id, 'Set')
   await existeOFalla(RadarDj, datos.dj_id, 'El DJ elegido no existe')
-  return set.update(datos)
+  return sinClaves(await set.update(datos))
 }
 
 export const borrarSet = async (id) => {
@@ -163,8 +169,7 @@ export const detalleSet = async (id) => {
     order: [['start_s', 'ASC']],
   })
   // El reproductor no usa la clave: pide una URL firmada a /sets/:id/audio.
-  const { audio_key, ...datos } = set.toJSON()
-  return { ...datos, tiene_audio: Boolean(audio_key), detecciones }
+  return { ...sinClaves(set), tiene_audio: Boolean(set.audio_key), detecciones }
 }
 
 export const audioDelSet = async (id) => {
@@ -188,7 +193,7 @@ export const confirmarSet = async (id, key) => {
     set.update({ audio_key: key, size_bytes: size, status: 'queued', error: null }, { transaction })
   )
   await borrarSinFallar(anterior)
-  return { set, ...r }
+  return { set: sinClaves(set), ...r }
 }
 
 export const reescanearSet = async (id) => {

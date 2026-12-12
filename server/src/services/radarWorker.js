@@ -12,6 +12,8 @@ export const tocarTimbre = async () => {
     const res = await fetch(new URL('/wake', RADAR_WORKER_URL), {
       method: 'POST',
       headers: { Authorization: `Bearer ${RADAR_WAKE_TOKEN}` },
+      redirect: 'error', // una redirección no se lleva el token a otro host
+
       signal: AbortSignal.timeout(TIMBRE_TIMEOUT_MS),
     })
     if (res.status !== 202) console.error('[radar] el worker respondió', res.status, 'al timbre')

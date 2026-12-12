@@ -3,6 +3,7 @@
 // una ruta nueva no pueda quedar abierta por olvido). Se monta en /api/radar y
 // no en /api, así el middleware no alcanza a las demás rutas.
 import express from 'express'
+import rateLimit from 'express-rate-limit'
 import * as radar from '../services/radarService.js'
 import { verifyTokenAdmin } from '../middlewares/verifyTokenAdmin.js'
 import { validarIdNumerico } from '../middlewares/validarIdNumerico.js'
@@ -24,6 +25,18 @@ const router = express.Router()
 router.use(verifyTokenAdmin)
 
 const id = validarIdNumerico()
+
+// Lo caro (firmar subidas de hasta 2 GB, despertar el worker de Railway) lleva
+// un freno propio además del general de la API: un token robado o un bucle del
+// cliente no puede llenar el bucket ni facturar horas de worker.
+const caro = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Demasiadas subidas o escaneos seguidos. Intenta de nuevo en un rato.' },
+})
+router.use(['/tracks/:id/upload', '/sets/:id/upload', '/sets/:id/rescan', '/wake', '/reindex'], caro)
 
 /** Envuelve el handler: 4xx tal cual, 5xx sin filtrar internals (mensajeSeguro). */
 const manejar = (fn, status = 200) => async (req, res) => {
