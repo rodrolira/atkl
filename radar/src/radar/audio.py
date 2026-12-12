@@ -99,6 +99,24 @@ def to_mono_flac(src: str | Path, dest: str | Path, sample_rate: int = 22050) ->
     return Path(dest)
 
 
+def cut_clip(src: str | Path, dest: str | Path, start_s: float, seconds: float) -> Path:
+    """Clip de evidencia: un tramo del set original en MP3 192 kbps (~700 KB por 30 s).
+
+    Sale del archivo subido, no de la copia mono de 16 kHz que usa el motor:
+    es lo que se manda a prensa y tiene que sonar como el set.
+    """
+    cmd = [_ffmpeg("ffmpeg"), "-nostdin", "-v", "error", "-y", *INPUT_GUARD,
+           "-ss", f"{start_s:.3f}", "-t", f"{seconds:.3f}", "-i", str(src),
+           "-vn", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "192k", str(dest)]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=PROBE_TIMEOUT_S)
+    except subprocess.TimeoutExpired as e:
+        raise AudioError(f"ffmpeg tardó más de {PROBE_TIMEOUT_S} s cortando un clip de {src}") from e
+    if result.returncode != 0:
+        raise AudioError(f"ffmpeg no pudo cortar el clip: {result.stderr.strip()}")
+    return Path(dest)
+
+
 def load_pcm(path: str | Path, sample_rate: int) -> np.ndarray:
     """Todo el archivo en memoria. Solo para tracks, no para sets."""
     chunks = list(stream_pcm(path, sample_rate))

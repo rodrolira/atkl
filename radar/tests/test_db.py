@@ -19,7 +19,8 @@ from moto import mock_aws
 from radar import db
 from radar.jobs import Runner
 from radar.params import CURRENT
-from radar.storage import Storage, audio_key, fingerprint_key
+from radar.audio import probe_duration
+from radar.storage import Storage, audio_key, clip_key, fingerprint_key
 from radar.worker import drain
 from radar_eval import synth
 
@@ -112,6 +113,10 @@ def test_end_to_end_index_then_scan(conn, store, tmp_path):
     assert [d["track_id"] for d in dets] == [ids[2]]
     assert abs(dets[0]["start_s"] - 15) < 3 and abs(dets[0]["end_s"] - 75) < 3
     assert dets[0]["review_status"] == "pendiente"
+    # Cada detección deja su clip de 30 s en el bucket, cortado del set subido.
+    assert dets[0]["clip_key"] == clip_key(sid, dets[0]["id"])
+    clip = store.download(dets[0]["clip_key"], tmp_path / "clip.mp3")
+    assert abs(probe_duration(clip) - 30) < 0.5
     assert conn.execute("SELECT status FROM radar_sets WHERE id = %s", (sid,)).fetchone()["status"] == "done"
     row = conn.execute("SELECT status, progress FROM radar_jobs WHERE id = %s", (job,)).fetchone()
     assert (row["status"], row["progress"]) == ("done", 100)
@@ -122,6 +127,18 @@ def test_end_to_end_index_then_scan(conn, store, tmp_path):
     drain(runner, lambda: db.connect(URL))
     assert conn.execute("SELECT count(*) AS n FROM radar_detections WHERE set_id = %s",
                         (sid,)).fetchone()["n"] == 1
+    assert {k for k in _keys(store) if k.startswith("clips/")} == {dets[0]["clip_key"]}
+
+    # Un set con "borrar el audio después de escanear": quedan detecciones y clips.
+    sid2 = _new_set(conn, store, tmp_path, mix.astype(np.float32))
+    conn.execute("UPDATE radar_sets SET delete_audio_after_scan = true WHERE id = %s", (sid2,))
+    db.enqueue(conn, "scan_set", {"set_id": sid2})
+    drain(runner, lambda: db.connect(URL))
+    row2 = conn.execute("SELECT * FROM radar_sets WHERE id = %s", (sid2,)).fetchone()
+    assert row2["status"] == "done" and row2["audio_key"] is None and row2["audio_deleted_at"] is not None
+    assert f"sets/{sid2}/set.wav" not in _keys(store)
+    (det2,) = conn.execute("SELECT clip_key FROM radar_detections WHERE set_id = %s", (sid2,)).fetchall()
+    assert det2["clip_key"] in _keys(store)
 
 
 def test_bad_audio_fails_the_job_and_the_set(conn, store, tmp_path):
@@ -175,12 +192,14 @@ def test_rescan_keeps_reviewed_and_skips_overlapping_duplicates(conn):
             "mode": "vinilo", "n_matches": 100, "algo_version": "v2.1"}
     db.replace_pending_detections(conn, sid, [{**base, "start_s": 10.0, "end_s": 90.0},
                                               {**base, "start_s": 300.0, "end_s": 400.0}])
+    conn.execute("UPDATE radar_detections SET clip_key = 'clips/x/' || id || '.mp3'")
     conn.execute("UPDATE radar_detections SET review_status = 'descartada' WHERE start_s = 10")
     # reescaneo: la primera se solapa con la descartada, la segunda sigue pendiente, la tercera es nueva
-    n = db.replace_pending_detections(conn, sid, [{**base, "start_s": 0.0, "end_s": 100.0},
+    n, stale = db.replace_pending_detections(conn, sid, [{**base, "start_s": 0.0, "end_s": 100.0},
                                                   {**base, "start_s": 300.0, "end_s": 400.0},
                                                   {**base, "start_s": 600.0, "end_s": 700.0}])
     rows = conn.execute("SELECT start_s, review_status FROM radar_detections ORDER BY start_s").fetchall()
     assert n == 2
+    assert stale == ["clips/x/2.mp3"]  # sólo el de la pendiente reemplazada, no el de la descartada
     assert [(r["start_s"], r["review_status"]) for r in rows] == \
         [(10.0, "descartada"), (300.0, "pendiente"), (600.0, "pendiente")]

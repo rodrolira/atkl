@@ -15,12 +15,12 @@ import numpy as np
 import psycopg
 
 from . import db
-from .audio import load_pcm, probe_duration, stream_pcm, to_mono_flac
+from .audio import cut_clip, load_pcm, probe_duration, stream_pcm, to_mono_flac
 from .index import Index, TrackInfo, fingerprint_signal, save_track_npz
 from .params import Params
 from .scan import scan_chunks
 from .segments import Detection
-from .storage import Storage, audio_key, background_key, fingerprint_key
+from .storage import Storage, audio_key, background_key, clip_key, fingerprint_key
 
 log = logging.getLogger("radar.jobs")
 
@@ -28,6 +28,7 @@ MAX_TRACK_SECONDS = 30 * 60
 MAX_SET_SECONDS = 6 * 3600
 PROGRESS_STEP = 2  # % entre escrituras de progreso: ~50 UPDATE por set
 HEARTBEAT_EVERY_TRACKS = 10  # al cargar el índice
+CLIP_SECONDS = 30  # evidencia para prensa
 
 Report = Callable[[int], None]
 
@@ -76,6 +77,19 @@ def detection_rows(dets: list[Detection], algo_version: str) -> list[dict]:
         "pitch_semitones": float(d.pitch_semitones), "mode": d.mode,
         "n_matches": int(d.n_matches), "algo_version": algo_version,
     } for d in dets]
+
+
+def clip_window(start_s: float, end_s: float, duration: float,
+                length: float = CLIP_SECONDS) -> tuple[float, float]:
+    """Desde dónde y cuánto cortar el clip de una detección.
+
+    Una detección larga se corta desde su inicio: el clip empieza en el minuto
+    que dice la ficha. Una más corta que el clip queda centrada. Nunca se sale
+    del set.
+    """
+    length = min(length, duration)
+    center = start_s + min(length, end_s - start_s) / 2
+    return min(max(center - length / 2, 0.0), duration - length), length
 
 
 class Runner:
@@ -162,14 +176,34 @@ class Runner:
                 chunks = with_progress(stream_pcm(local, self.p.sample_rate),
                                        duration * self.p.sample_rate, report, lo=5, hi=95)
                 dets = scan_chunks(chunks, index, self.p)
-            inserted = db.replace_pending_detections(conn, set_id, detection_rows(dets, self.p.algo_version))
+                inserted, stale_clips = db.replace_pending_detections(
+                    conn, set_id, detection_rows(dets, self.p.algo_version))
+                # También las revisadas que no tengan clip (las de antes de la Fase 5).
+                self._cut_clips(conn, set_id, local, duration, Path(tmp))
             db.set_set_status(conn, set_id, "done", duration_s=duration)
         except Exception as e:
             db.set_set_status(conn, set_id, "failed", error=str(e))
             raise
-        # ponytail: delete_audio_after_scan se aplica en la Fase 5, cuando existan
-        # los clips de evidencia: borrar antes dejaría las detecciones sin prueba.
+        for stale in stale_clips:  # clips de pendientes que el reescaneo reemplazó
+            self._delete_quietly(stale)
+        if row["delete_audio_after_scan"]:  # recién ahora: cada detección ya tiene su clip
+            self._delete_quietly(key)
+            db.set_audio_deleted(conn, set_id)
         log.info("set %s escaneado: %s detecciones nuevas", set_id, inserted)
+
+    def _cut_clips(self, conn: psycopg.Connection, set_id: int, audio: Path, duration: float, tmp: Path) -> None:
+        for d in db.clipless_detections(conn, set_id):
+            start, length = clip_window(d["start_s"], d["end_s"], duration)
+            mp3 = cut_clip(audio, tmp / f"clip-{d['id']}.mp3", start, length)
+            key = clip_key(set_id, d["id"])
+            self.store.upload(mp3, key, "audio/mpeg")
+            db.set_clip_key(conn, d["id"], key)
+
+    def _delete_quietly(self, key: str) -> None:
+        try:
+            self.store.delete(key)
+        except Exception:  # el resultado ya está guardado: no fallar el job por esto
+            log.exception("No pude borrar %s: borrarlo a mano del bucket", key)
 
     def load_index(self, conn: psycopg.Connection, report: Report | None = None) -> Index:
         """Índice de la versión actual; se rearma sólo si cambió algún track."""

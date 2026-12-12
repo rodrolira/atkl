@@ -5,10 +5,14 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
+import shutil
+
 import numpy as np
 import pytest
+import soundfile as sf
 
-from radar.jobs import JobError, _id, checked_key, detection_rows, with_progress
+from radar.audio import cut_clip, probe_duration
+from radar.jobs import CLIP_SECONDS, JobError, _id, checked_key, clip_window, detection_rows, with_progress
 from radar.segments import Detection
 from radar.worker import make_handler
 
@@ -85,3 +89,24 @@ def test_payload_ids_are_validated(value):
     with pytest.raises(JobError):
         _id({"track_id": value}, "track_id")
     assert _id({"track_id": 7}, "track_id") == 7
+
+
+@pytest.mark.parametrize(("start", "end", "duration", "expected"), [
+    (100.0, 400.0, 3600.0, (100.0, 30.0)),   # larga: el clip arranca en el minuto de la ficha
+    (100.0, 110.0, 3600.0, (90.0, 30.0)),    # corta: centrado en lo que se detectó
+    (2.0, 8.0, 3600.0, (0.0, 30.0)),         # no empieza antes del set
+    (3590.0, 3600.0, 3600.0, (3570.0, 30.0)),  # ni termina después
+    (5.0, 15.0, 20.0, (0.0, 20.0)),          # set más corto que un clip
+])
+def test_clip_window_contains_the_detection_and_fits_in_the_set(start, end, duration, expected):
+    assert clip_window(start, end, duration) == expected
+    assert CLIP_SECONDS == 30
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="sin ffmpeg")
+def test_cut_clip_makes_an_mp3_of_the_asked_length(tmp_path):
+    src = tmp_path / "set.wav"
+    sf.write(src, 0.1 * np.sin(np.arange(60 * 16000) / 16000 * 2 * np.pi * 440).astype(np.float32), 16000)
+    clip = cut_clip(src, tmp_path / "clip.mp3", 20.0, 30.0)
+    assert clip.read_bytes()[:3] in (b"ID3", b"\xff\xfb", b"\xff\xf3")
+    assert abs(probe_duration(clip) - 30.0) < 0.2

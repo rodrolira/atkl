@@ -86,5 +86,9 @@ def background_key(algo_version: str) -> str:
     return f"fingerprints/{algo_version}/background.npz"
 
 
+def clip_key(set_id: int, detection_id: int) -> str:
+    return f"clips/{set_id}/{detection_id}.mp3"
+
+
 def audio_key(track_id: int) -> str:
     return f"audio/{track_id}.flac"

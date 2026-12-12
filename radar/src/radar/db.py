@@ -27,10 +27,11 @@ COLUMNS = {
                    "error", "created_at", "started_at", "heartbeat_at", "finished_at"},
     "radar_tracks": {"id", "title", "artist_credit", "master_key", "audio_key", "status", "error",
                      "n_hashes", "algo_version", "duration_s", "updated_at"},
-    "radar_sets": {"id", "audio_key", "status", "error", "duration_s", "updated_at"},
+    "radar_sets": {"id", "audio_key", "status", "error", "duration_s", "updated_at",
+                   "delete_audio_after_scan", "audio_deleted_at"},
     "radar_detections": {"id", "set_id", "track_id", "start_s", "end_s", "confidence", "tempo_ratio",
                          "pitch_semitones", "mode", "n_matches", "algo_version", "review_status",
-                         "created_at", "updated_at"},
+                         "clip_key", "created_at", "updated_at"},
 }
 
 
@@ -180,17 +181,22 @@ def set_set_status(conn: psycopg.Connection, set_id: int, status: str, *, error:
         )
 
 
-def replace_pending_detections(conn: psycopg.Connection, set_id: int, rows: list[dict]) -> int:
+def replace_pending_detections(conn: psycopg.Connection, set_id: int,
+                               rows: list[dict]) -> tuple[int, list[str]]:
     """Reescanear reemplaza las pendientes; las ya revisadas por un humano no se tocan.
 
     Una detección nueva que se solapa (≥ la mitad del más corto) con una ya
     confirmada o descartada del mismo track no se inserta: el filtro va en el
     mismo INSERT, así que una revisión que llega mientras tanto no se duplica.
-    Devuelve cuántas filas se insertaron.
+    Devuelve cuántas filas se insertaron y los clips de las pendientes borradas
+    (salen del mismo DELETE: el clip de una que se confirmó mientras tanto no
+    está en la lista y no se borra).
     """
     inserted = 0
     with conn.transaction():
-        conn.execute("DELETE FROM radar_detections WHERE set_id = %s AND review_status = 'pendiente'", (set_id,))
+        stale = [r["clip_key"] for r in conn.execute(
+            "DELETE FROM radar_detections WHERE set_id = %s AND review_status = 'pendiente' RETURNING clip_key",
+            (set_id,)) if r["clip_key"]]
         for r in rows:
             inserted += conn.execute(
                 """INSERT INTO radar_detections (set_id, track_id, start_s, end_s, confidence, tempo_ratio,
@@ -204,4 +210,21 @@ def replace_pending_detections(conn: psycopg.Connection, set_id: int, rows: list
                            >= %(overlap)s * LEAST(d.end_s - d.start_s, %(end_s)s - %(start_s)s))""",
                 {**r, "set_id": set_id, "overlap": REVIEWED_OVERLAP},
             ).rowcount
-    return inserted
+    return inserted, stale
+
+
+def clipless_detections(conn: psycopg.Connection, set_id: int) -> list[dict]:
+    return conn.execute("""SELECT id, start_s, end_s FROM radar_detections
+                           WHERE set_id = %s AND clip_key IS NULL ORDER BY start_s""", (set_id,)).fetchall()
+
+
+def set_clip_key(conn: psycopg.Connection, detection_id: int, key: str) -> None:
+    with conn.transaction():
+        conn.execute("UPDATE radar_detections SET clip_key = %s, updated_at = now() WHERE id = %s",
+                     (key, detection_id))
+
+
+def set_audio_deleted(conn: psycopg.Connection, set_id: int) -> None:
+    with conn.transaction():
+        conn.execute("""UPDATE radar_sets SET audio_key = NULL, audio_deleted_at = now(), updated_at = now()
+                        WHERE id = %s""", (set_id,))
