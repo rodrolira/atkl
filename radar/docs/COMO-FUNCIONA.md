@@ -339,3 +339,143 @@ recall en 2-3 puntos.
 - **Tempo fuera de rango.** La grilla de v1 llega hasta 0,90-1,10: un track
   de 140 puesto a 160 BPM (+14 %) no se detecta. v2 acepta 0,80-1,25 y ±3
   semitonos; más allá, ninguno de los dos.
+
+## 12. En producción: worker, cola y despliegue (Fase 3)
+
+```
+Panel admin ──JWT──► Express (Render)  ──INSERT radar_jobs──►  Neon Postgres
+                         │                                       ▲
+                         └── POST /wake (token) ──► Worker (Railway, Docker)
+                                                     │  índice en RAM (numpy)
+                         R2 privado ◄────────────────┘  masters, sets, fingerprints
+```
+
+**La cola es una tabla.** `radar_jobs` tiene un estado (`queued`, `running`,
+`done`, `failed`), un progreso de 0 a 100 y un latido (`heartbeat_at`). El
+worker toma el job más viejo con `SELECT … FOR UPDATE SKIP LOCKED`: si
+hubiera dos workers, el segundo salta la fila tomada en vez de esperar o
+duplicar el trabajo (hay un test que lo prueba). Con decenas de jobs por
+semana no hace falta Redis.
+
+**El timbre en vez de preguntar.** Un worker que consulta "¿hay trabajo?"
+cada pocos segundos mantiene despierto el cómputo de Neon, y el plan gratis se
+agota. En cambio, Express encola y hace `POST /wake` con un token compartido
+(comparado en tiempo constante). El endpoint no recibe ni devuelve datos: sólo
+despierta el bucle, que lee el trabajo desde la base. Al arrancar, el worker
+también vacía la cola, así que un job encolado mientras dormía no se pierde.
+Entre rondas cierra la conexión a Postgres.
+
+**Jobs colgados.** Si el contenedor muere a mitad de un set, el latido deja de
+avanzar. En la siguiente ronda, los jobs `running` con más de 5 minutos sin
+latido vuelven a la cola, y después de 3 intentos quedan `failed`. Al arrancar
+el worker la cuenta es 0 minutos: con un solo worker, todo lo `running` quedó
+del contenedor anterior, que un redeploy mata a mitad de trabajo. Al recibir
+SIGTERM, el worker termina el job en curso pero no toma otro. Un error
+de datos (audio corrupto, un archivo que no es audio, un payload inválido)
+falla de una: reintentarlo daría lo mismo.
+
+**Los tres trabajos:**
+
+- `index_track`: baja el master, valida con ffprobe que sea audio (la
+  extensión no prueba nada), guarda una copia mono FLAC de 22,05 kHz, sube las
+  huellas a `fingerprints/<versión>/<id>.npz` y **borra el master original**
+  (decisión D5: el archivo del sello no es trabajo de Radar).
+- `scan_set`: baja el set y lo procesa en bloques mientras reporta el
+  progreso (unas 50 escrituras por set). Reemplaza las detecciones
+  `pendiente`; las que un humano ya confirmó o descartó no se tocan ni se
+  duplican.
+- `reindex_all`: con un algoritmo nuevo, escribe las huellas en la carpeta
+  de la versión nueva sin tocar las viejas. Recién al final todos los tracks
+  pasan juntos a esa versión: si falla a mitad, el catálogo sigue andando.
+
+**¿Fingerprints en Postgres o en RAM? (medido).** Se cargó el mismo índice
+v2.1 (63 masters reales, 2,2 millones de filas después de la stop list) en una
+tabla con btree sobre el hash, y se buscaron los 1,1 millones de hashes de un
+set de 30 min (`radar_eval/bench_pg.py`, Postgres local sin red):
+
+| | RAM (numpy) | Postgres (btree) |
+|---|---|---|
+| búsqueda | 0,23 s | 1,75 s (×8) |
+| tamaño | 34 MB | 132 MB en disco (62 B/fila) |
+
+El plan estimaba "órdenes de magnitud" de diferencia: en local, sin red, son
+×8. Igual gana la RAM, por tamaño y por costo. A 62 B por fila, 1000 tracks
+ocupan ~2 GB, y el doble durante un reindex, cuando el plan gratis de Neon
+tiene 1 GB. Además cada búsqueda cruzaría la red hasta Neon y lo despertaría.
+En RAM, el worker baja ~0,5 MB por track al arrancar y no vuelve a preguntar
+mientras el catálogo no cambie.
+
+### Probarlo en local (sin nube)
+
+Un Postgres efímero en otro puerto, las tablas creadas por el mismo
+`sequelize.sync()` del server, y S3 simulado con moto:
+
+```powershell
+initdb -D $env:TEMP\radar-pg -U postgres -A trust -E UTF8 --locale=C
+pg_ctl -D $env:TEMP\radar-pg -o "-p 54329" -w start
+psql -h 127.0.0.1 -p 54329 -U postgres -c "CREATE DATABASE radar_test"
+$env:DATABASE_URL = "postgresql://postgres@127.0.0.1:54329/radar_test"
+pnpm --dir server install; pnpm --dir server db:radar-tablas
+cd radar
+$env:RADAR_TEST_DATABASE_URL = $env:DATABASE_URL
+uv run pytest                     # incluye test_db.py: indexa 6 tracks y escanea un set
+```
+
+`test_db.py` vacía las tablas `radar_*`, por eso se salta si la URL no apunta
+a `localhost`. Para ver el worker de verdad: `uv run moto_server -p 5005` en
+otra terminal, las variables `RADAR_*` del worker apuntando ahí
+(`RADAR_S3_ENDPOINT=http://127.0.0.1:5005`), `uv run radar worker` y un
+`POST http://127.0.0.1:8080/wake` con `Authorization: Bearer <token>`.
+
+### Desplegar
+
+1. **R2.** En Cloudflare, crea un bucket `atkl-radar` **sin acceso público**.
+   Crea dos tokens de API de R2 con permiso sólo sobre ese bucket: uno para el
+   worker (lectura y escritura) y otro para Express. Las claves AWS viejas que
+   se filtraron no se reutilizan (`SECURITY-AUDIT.md`). La política CORS del
+   bucket llega con la subida desde el navegador, en la Fase 4.
+2. **Tablas.** Al reiniciar, el server de Render las crea solo, con su
+   `sync()`. También se pueden crear antes con `pnpm --dir server
+   db:radar-tablas`.
+3. **Rol del worker.** `psql "<URL del dueño>" -v pw="<contraseña>" -f
+   radar/sql/rol-worker.sql`. El rol `radar_worker` no ve admins, usuarios ni
+   releases, y sólo puede actualizar las columnas que el worker escribe: no
+   puede cambiar títulos ni créditos. En `radar_detections` hay seguridad por
+   fila (RLS): sólo puede insertar y borrar detecciones `pendiente`, así que
+   un worker comprometido no puede tocar lo que un humano ya revisó (probado:
+   esos intentos dan "permission denied" o violan la política). Express sigue
+   como dueño de las tablas y no está sujeto a esas políticas.
+4. **Railway.** Crea un proyecto nuevo y, dentro, un servicio desde el repo
+   de GitHub con *Root Directory* `radar`. Railway detecta el `Dockerfile`.
+   Las variables van en el panel: `RADAR_DATABASE_URL` (la del rol),
+   `RADAR_S3_*` y `RADAR_WAKE_TOKEN` (`openssl rand -hex 32`). `PORT` la
+   pone Railway. En *Settings* hay que configurar a mano:
+   - *Healthcheck Path* en `/health`.
+   - *Serverless* activado, para que duerma sin tráfico y el timbre lo
+     despierte.
+   - *Restart Policy* en *On Failure*.
+   - Un dominio público, que es el `RADAR_WORKER_URL` de Express.
+
+   `radar/.railway/railway.ts` describe lo mismo como código. Railway ya no lee
+   `railway.json`: Config as Code dejó de funcionar el 2026-12-01. El archivo
+   se aplica a mano con `npx railway config plan` y `npx railway config apply`
+   desde `radar/`. Como describe el proyecto **entero**, úsalo sólo en un
+   proyecto dedicado a Radar.
+5. **Stop list.** En tu PC, con las variables `RADAR_S3_*` del worker:
+   `uv run radar fondo-subir C:\ruta\senuelos`. Calcula las huellas de los
+   tracks ajenos en tu máquina y sube **sólo los hashes**: el audio de otros
+   sellos nunca sale de tu PC.
+
+La imagen sale de `python:3.12-slim` con ffmpeg de Debian, corre sin root y
+escribe sólo en `/work`. ffmpeg y ffprobe abren sólo archivos locales
+(`-protocol_whitelist file`) y tienen tiempo máximo. El worker además
+comprueba que cada clave del bucket leída de la base sea la de esa fila
+(`masters/<id>/…`, `audio/<id>.flac`, `sets/<id>/…`) antes de bajarla o
+borrarla. Todavía no se construyó en local, porque Docker
+Desktop estaba apagado y con poca RAM libre. El primer build de Railway es
+la prueba.
+
+**Pendiente para las fases siguientes:** las rutas `/api/radar/*`, la subida
+con URL firmada y el botón que toca el timbre (Fase 4). Borrar el audio del
+set después de escanear (`delete_audio_after_scan`) espera a los clips de
+evidencia de la Fase 5: borrar antes dejaría las detecciones sin prueba.
