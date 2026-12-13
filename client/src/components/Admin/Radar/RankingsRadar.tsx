@@ -86,7 +86,7 @@ const RankingsRadar: React.FC = () => {
       <div className={`flex flex-col gap-8 transition-opacity ${cargando ? 'opacity-50' : ''}`} aria-busy={cargando}>
         {datos && <GraficoMensual serie={datos.evolucion} />}
 
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <section aria-labelledby="ranking-tracks" className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="ranking-tracks" className="text-sm font-bold uppercase tracking-wide text-muted">

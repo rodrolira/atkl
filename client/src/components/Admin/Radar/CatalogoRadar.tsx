@@ -66,7 +66,7 @@ const CatalogoRadar: React.FC<{ recarga: number; onEncolado: () => void }> = ({ 
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={guardar} className="grid gap-3 border border-muted/30 p-4 md:grid-cols-6" aria-label={t('radar.catalogo.nuevo')}>
+      <form onSubmit={guardar} className="grid grid-cols-1 gap-3 border border-muted/30 p-4 md:grid-cols-6" aria-label={t('radar.catalogo.nuevo')}>
         <label className="md:col-span-2 text-sm text-muted">
           {t('radar.campos.titulo')}
           <input name="title" required value={form.title} onChange={cambiar} className={claseCampo} />

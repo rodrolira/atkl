@@ -211,9 +211,22 @@ datos internos del motor, no de prensa.
   confianza 1,0. En la corrida final de punta a punta el mismo caso dio +0,1 %.
   La detección y el minuto fueron correctos en ambas; lo que varía es el número
   de tempo. Por eso no va en la ficha de prensa. Queda para revisar en el motor.
-- **No se probó en un celular real.** El layout usa `flex-wrap`, tablas con
-  scroll horizontal y un gráfico que mide su ancho real (ResizeObserver, mínimo
-  280 px), pero la revisión visual fue en escritorio.
+- **Ancho de celular (390 px): revisado y corregido.** Se probó en un iframe
+  de 390 px. El panel se salía de la pantalla por dos razones:
+  1. El contenedor del dashboard centra a sus hijos (`items-center`), así que
+     la raíz del panel tomaba el ancho de su contenido (518 px) en vez del
+     disponible (275 px). Se arregló con `w-full min-w-0`.
+  2. Los grids de una columna implícita no bajan del ancho mínimo de su
+     contenido, y con eso las tablas de rankings no llegaban a hacer scroll
+     dentro de su caja. Se arregló con `grid-cols-1`, que es `minmax(0, 1fr)`.
+
+  Ahora ninguna vista desborda: Sets, Catálogo, Rankings y el detalle de un
+  set. Las tablas anchas se deslizan en horizontal dentro de su caja.
+  Capturas: `capturas/fase5-movil-detalle.png` y
+  `capturas/fase5-movil-rankings.png`. Falta probarlo en un teléfono físico.
+  Otra cosa que se ve a ese ancho: el sidebar del admin general deja asomar
+  texto cortado en la franja de la izquierda. Ese componente es anterior al
+  Radar y no se tocó.
 - **Clips de detecciones descartadas** quedan en el bucket hasta que se borre el
   set. Si el espacio llega a importar, un job que borre los clips de
   descartadas con más de N días lo resuelve.
